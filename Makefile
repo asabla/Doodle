@@ -6,6 +6,7 @@ export CGO_ENABLED := 0
 PORT ?= 0
 PKG ?= ./...
 LINT := .tools/golangci-lint-2.16.0
+GITLEAKS := .tools/gitleaks-8.30.1
 
 .PHONY: help setup setup-go dev build test web check check-go verify lint fmt vet race smoke bench
 
@@ -24,8 +25,26 @@ help:
 	  'make fmt       Format Go source and imports.' \
 	  'make -j4 verify  Run all checks, including race and binary smoke tests.'
 
-setup: setup-go
+setup: setup-go $(GITLEAKS)
 	npm ci --ignore-scripts --no-audit --no-fund
+
+$(GITLEAKS):
+	sh tools/install-gitleaks.sh "$@"
+
+.PHONY: integrity audit release-check
+integrity:
+	node --test tools/integrity.test.mjs
+	node tools/integrity.mjs
+	node tools/secrets.mjs $(GITLEAKS)
+
+verify: integrity
+
+# These are network operations. Keep fresh advisories outside offline checks.
+audit:
+	npm audit --audit-level=low
+	go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+release-check: verify audit
 
 setup-go: $(LINT)
 
