@@ -1,0 +1,304 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Doodle transport v1",
+  "oneOf": [{"$ref": "#/$defs/Request"}, {"$ref": "#/$defs/Response"}],
+  "$defs": {
+    "ID": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"},
+    "Timestamp": {"type": "string", "format": "date-time", "pattern": "Z$"},
+    "Revision": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+    "Project": {
+      "type": "object",
+      "properties": {
+        "id": {"$ref": "#/$defs/ID"},
+        "revision": {"$ref": "#/$defs/Revision"},
+        "title": {"type": "string", "minLength": 1},
+        "createdAt": {"$ref": "#/$defs/Timestamp"}
+      },
+      "required": ["id", "revision", "title", "createdAt"],
+      "additionalProperties": false
+    },
+    "SourceVersion": {
+      "type": "object",
+      "properties": {
+        "projectId": {"$ref": "#/$defs/ID"},
+        "id": {"$ref": "#/$defs/ID"},
+        "sourceId": {"$ref": "#/$defs/ID"},
+        "acquisitionId": {"$ref": "#/$defs/ID"},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "mediaType": {"type": "string", "minLength": 1},
+        "capturedAt": {"oneOf": [{"$ref": "#/$defs/Timestamp"}, {"type": "null"}]}
+      },
+      "required": ["projectId", "id", "sourceId", "acquisitionId", "sha256", "mediaType", "capturedAt"],
+      "additionalProperties": false
+    },
+    "Passage": {
+      "type": "object",
+      "properties": {
+        "kind": {"const": "text"},
+        "startByte": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "endByte": {"type": "integer", "minimum": 1, "maximum": 9007199254740991}
+      },
+      "required": ["kind", "startByte", "endByte"],
+      "additionalProperties": false
+    },
+    "Rows": {
+      "type": "object",
+      "properties": {
+        "kind": {"const": "row"},
+        "rowId": {"$ref": "#/$defs/ID"},
+        "column": {"oneOf": [{"type": "string", "minLength": 1}, {"type": "null"}]}
+      },
+      "required": ["kind", "rowId", "column"],
+      "additionalProperties": false
+    },
+    "Region": {
+      "type": "object",
+      "properties": {
+        "kind": {"const": "region"},
+        "page": {"oneOf": [{"type": "integer", "minimum": 1, "maximum": 9007199254740991}, {"type": "null"}]},
+        "x": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "y": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "width": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+        "height": {"type": "integer", "minimum": 1, "maximum": 9007199254740991}
+      },
+      "required": ["kind", "page", "x", "y", "width", "height"],
+      "additionalProperties": false
+    },
+    "Interval": {
+      "type": "object",
+      "properties": {
+        "kind": {"const": "media"},
+        "startMs": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "endMs": {"type": "integer", "minimum": 1, "maximum": 9007199254740991}
+      },
+      "required": ["kind", "startMs", "endMs"],
+      "additionalProperties": false
+    },
+    "Lines": {
+      "type": "object",
+      "properties": {
+        "kind": {"const": "code"},
+        "commit": {"type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"},
+        "path": {"type": "string", "minLength": 1},
+        "firstLine": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+        "lastLine": {"type": "integer", "minimum": 1, "maximum": 9007199254740991}
+      },
+      "required": ["kind", "commit", "path", "firstLine", "lastLine"],
+      "additionalProperties": false
+    },
+    "Selector": {
+      "oneOf": [{"$ref": "#/$defs/Passage"}, {"$ref": "#/$defs/Rows"}, {"$ref": "#/$defs/Region"}, {"$ref": "#/$defs/Interval"}, {"$ref": "#/$defs/Lines"}]
+    },
+    "Reference": {
+      "type": "object",
+      "properties": {
+        "projectId": {"$ref": "#/$defs/ID"},
+        "id": {"$ref": "#/$defs/ID"},
+        "sourceVersionId": {"$ref": "#/$defs/ID"},
+        "selector": {"$ref": "#/$defs/Selector"}
+      },
+      "required": ["projectId", "id", "sourceVersionId", "selector"],
+      "additionalProperties": false
+    },
+    "Note": {
+      "type": "object",
+      "properties": {
+        "projectId": {"$ref": "#/$defs/ID"},
+        "id": {"$ref": "#/$defs/ID"},
+        "revision": {"$ref": "#/$defs/Revision"},
+        "text": {"type": "string", "minLength": 1},
+        "referenceIds": {"type": "array", "items": {"$ref": "#/$defs/ID"}}
+      },
+      "required": ["projectId", "id", "revision", "text", "referenceIds"],
+      "additionalProperties": false
+    },
+    "Question": {
+      "type": "object",
+      "properties": {
+        "projectId": {"$ref": "#/$defs/ID"},
+        "id": {"$ref": "#/$defs/ID"},
+        "revision": {"$ref": "#/$defs/Revision"},
+        "text": {"type": "string", "minLength": 1},
+        "closed": {"type": "boolean"}
+      },
+      "required": ["projectId", "id", "revision", "text", "closed"],
+      "additionalProperties": false
+    },
+    "Relationship": {
+      "type": "object",
+      "properties": {
+        "projectId": {"$ref": "#/$defs/ID"},
+        "id": {"$ref": "#/$defs/ID"},
+        "revision": {"$ref": "#/$defs/Revision"},
+        "fromId": {"$ref": "#/$defs/ID"},
+        "toId": {"$ref": "#/$defs/ID"},
+        "predicate": {"type": "string", "minLength": 1}
+      },
+      "required": ["projectId", "id", "revision", "fromId", "toId", "predicate"],
+      "additionalProperties": false
+    },
+    "Placement": {
+      "type": "object",
+      "properties": {
+        "id": {"$ref": "#/$defs/ID"},
+        "targetId": {"$ref": "#/$defs/ID"},
+        "x": {"type": "number"},
+        "y": {"type": "number"}
+      },
+      "required": ["id", "targetId", "x", "y"],
+      "additionalProperties": false
+    },
+    "Canvas": {
+      "type": "object",
+      "properties": {
+        "projectId": {"$ref": "#/$defs/ID"},
+        "id": {"$ref": "#/$defs/ID"},
+        "revision": {"$ref": "#/$defs/Revision"},
+        "title": {"type": "string", "minLength": 1},
+        "placements": {"type": "array", "items": {"$ref": "#/$defs/Placement"}}
+      },
+      "required": ["projectId", "id", "revision", "title", "placements"],
+      "additionalProperties": false
+    },
+    "Job": {
+      "type": "object",
+      "properties": {
+        "projectId": {"$ref": "#/$defs/ID"},
+        "id": {"$ref": "#/$defs/ID"},
+        "revision": {"$ref": "#/$defs/Revision"},
+        "status": {"enum": ["queued", "running", "cancelRequested", "cancelled", "failed", "done"]}
+      },
+      "required": ["projectId", "id", "revision", "status"],
+      "additionalProperties": false
+    },
+    "Change": {
+      "type": "object",
+      "properties": {
+        "projectId": {"$ref": "#/$defs/ID"},
+        "id": {"$ref": "#/$defs/ID"},
+        "sequence": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+        "targetId": {"$ref": "#/$defs/ID"},
+        "revision": {"$ref": "#/$defs/Revision"},
+        "actorId": {"$ref": "#/$defs/ID"},
+        "at": {"$ref": "#/$defs/Timestamp"}
+      },
+      "required": ["projectId", "id", "sequence", "targetId", "revision", "actorId", "at"],
+      "additionalProperties": false
+    },
+    "Discover": {
+      "type": "object",
+      "properties": {"version": {"const": 1}, "operation": {"const": "discover"}},
+      "required": ["version", "operation"],
+      "additionalProperties": false
+    },
+    "ReadChanges": {
+      "type": "object",
+      "properties": {
+        "version": {"const": 1},
+        "operation": {"const": "changes"},
+        "projectId": {"$ref": "#/$defs/ID"},
+        "cursor": {"oneOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+        "limit": {"type": "integer", "minimum": 1, "maximum": 100}
+      },
+      "required": ["version", "operation", "projectId", "cursor", "limit"],
+      "additionalProperties": false
+    },
+    "EditNote": {
+      "type": "object",
+      "properties": {
+        "version": {"const": 1},
+        "operation": {"const": "editNote"},
+        "projectId": {"$ref": "#/$defs/ID"},
+        "id": {"$ref": "#/$defs/ID"},
+        "key": {"$ref": "#/$defs/ID"},
+        "expectedRevision": {"$ref": "#/$defs/Revision"},
+        "text": {"type": "string", "minLength": 1}
+      },
+      "required": ["version", "operation", "projectId", "id", "key", "expectedRevision", "text"],
+      "additionalProperties": false
+    },
+    "Cancel": {
+      "type": "object",
+      "properties": {
+        "version": {"const": 1},
+        "operation": {"const": "cancel"},
+        "projectId": {"$ref": "#/$defs/ID"},
+        "id": {"$ref": "#/$defs/ID"},
+        "key": {"$ref": "#/$defs/ID"},
+        "expectedRevision": {"$ref": "#/$defs/Revision"}
+      },
+      "required": ["version", "operation", "projectId", "id", "key", "expectedRevision"],
+      "additionalProperties": false
+    },
+    "Resolve": {
+      "type": "object",
+      "properties": {
+        "version": {"const": 1},
+        "operation": {"const": "resolve"},
+        "projectId": {"$ref": "#/$defs/ID"},
+        "sourceVersionId": {"$ref": "#/$defs/ID"},
+        "selector": {"$ref": "#/$defs/Selector"}
+      },
+      "required": ["version", "operation", "projectId", "sourceVersionId", "selector"],
+      "additionalProperties": false
+    },
+    "Request": {
+      "oneOf": [{"$ref": "#/$defs/Discover"}, {"$ref": "#/$defs/ReadChanges"}, {"$ref": "#/$defs/EditNote"}, {"$ref": "#/$defs/Cancel"}, {"$ref": "#/$defs/Resolve"}]
+    },
+    "Capabilities": {
+      "type": "object",
+      "properties": {
+        "version": {"const": 1},
+        "kind": {"const": "capabilities"},
+        "operations": {"type": "array", "items": {"enum": ["discover", "changes", "editNote", "cancel", "resolve"]}}
+      },
+      "required": ["version", "kind", "operations"],
+      "additionalProperties": false
+    },
+    "Changes": {
+      "type": "object",
+      "properties": {
+        "version": {"const": 1},
+        "kind": {"const": "changes"},
+        "items": {"type": "array", "items": {"$ref": "#/$defs/Change"}},
+        "next": {"oneOf": [{"type": "string", "minLength": 1}, {"type": "null"}]}
+      },
+      "required": ["version", "kind", "items", "next"],
+      "additionalProperties": false
+    },
+    "Saved": {
+      "type": "object",
+      "properties": {"version": {"const": 1}, "kind": {"const": "saved"}, "note": {"$ref": "#/$defs/Note"}},
+      "required": ["version", "kind", "note"],
+      "additionalProperties": false
+    },
+    "Resolved": {
+      "type": "object",
+      "properties": {"version": {"const": 1}, "kind": {"const": "resolved"}, "reference": {"$ref": "#/$defs/Reference"}},
+      "required": ["version", "kind", "reference"],
+      "additionalProperties": false
+    },
+    "Cancellation": {
+      "type": "object",
+      "properties": {"version": {"const": 1}, "kind": {"const": "cancellation"}, "job": {"$ref": "#/$defs/Job"}},
+      "required": ["version", "kind", "job"],
+      "additionalProperties": false
+    },
+    "Failure": {
+      "type": "object",
+      "properties": {
+        "version": {"const": 1},
+        "kind": {"const": "error"},
+        "code": {
+          "enum": ["unsupportedVersion", "invalidRequest", "invalidSelector", "notFound", "conflict", "keyReuse", "cursorExpired", "unsupportedOperation"]
+        },
+        "currentRevision": {"oneOf": [{"$ref": "#/$defs/Revision"}, {"type": "null"}]}
+      },
+      "required": ["version", "kind", "code", "currentRevision"],
+      "additionalProperties": false
+    },
+    "Response": {
+      "oneOf": [{"$ref": "#/$defs/Capabilities"}, {"$ref": "#/$defs/Changes"}, {"$ref": "#/$defs/Saved"}, {"$ref": "#/$defs/Resolved"}, {"$ref": "#/$defs/Cancellation"}, {"$ref": "#/$defs/Failure"}]
+    }
+  }
+}
