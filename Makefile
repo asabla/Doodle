@@ -25,7 +25,10 @@ help:
 	  'make fmt       Format Go source and imports.' \
 	  'make -j4 verify  Run all checks, including race and binary smoke tests.'
 
-setup: setup-go $(GITLEAKS)
+.PHONY: setup-web setup-integration
+setup: setup-go setup-integration
+setup-integration: setup-web $(GITLEAKS)
+setup-web:
 	npm ci --ignore-scripts --no-audit --no-fund
 
 $(GITLEAKS):
@@ -36,8 +39,6 @@ integrity:
 	node --test tools/integrity.test.mjs
 	node tools/integrity.mjs
 	node tools/secrets.mjs $(GITLEAKS)
-
-verify: integrity
 
 # These are network operations. Keep fresh advisories outside offline checks.
 audit:
@@ -70,16 +71,12 @@ contracts:
 	go test ./contracts/...
 	node --test contracts/conformance.test.mjs
 
-verify: contracts
-
 test:
 	go test $(PKG)
 
 .PHONY: corpus
 corpus:
 	node --test testdata/north-sound/build.test.mjs
-
-verify: corpus
 
 web:
 	@test -f node_modules/typescript-native/bin/tsc || { echo 'Run make setup first.'; exit 1; }
@@ -123,14 +120,26 @@ boundaries:
 	node --test tools/boundaries.test.mjs tools/workspace.test.mjs
 	node tools/boundaries.mjs
 
-verify: boundaries
-
 smoke: build
 	node --test tools/smoke.test.mjs
 
 bench:
 	@node tools/build-times.mjs
 
+.PHONY: verify-go verify-web verify-integration check-ci ci-clean
 # A local package selection must never narrow the merge checks.
-verify: override PKG := ./...
-verify: check-go check-web race smoke
+verify-go: override PKG := ./...
+verify-go: check-go race
+verify-web: check-web
+verify-integration: integrity check-ci contracts corpus boundaries smoke
+verify: verify-go verify-web verify-integration
+
+check-ci:
+	node --test tools/verification.test.mjs
+
+# Local verification must also work in a checkout with uncommitted edits.
+ci-clean:
+	@changes=$$(git status --porcelain --untracked-files=all) || exit 1; \
+	if test -n "$$changes"; then \
+	  echo "Verification changed the checkout:"; printf '%s\n' "$$changes"; exit 1; \
+	fi
