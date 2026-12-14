@@ -33,6 +33,8 @@ For example, a description for a change to port selection could read as follows.
 
 Check the purpose of each operation, function responsibilities, evaluation order, resource lifetime, accessibility and new boundaries. Use a behavioral test for meaningful risks. Check the expected result independently of the implementation.
 
+Assess each change separately. What happens if it fails? How easily could someone miss that failure? Reassess the issue label against the diff. Follow the [project review policy](https://github.com/asabla/Doodle/issues/1) for each part before merging.
+
 | Example | Failure | Review |
 | --- | --- | --- |
 | Fix a visible label | Low impact and obvious | Ship after automated checks and a structure review. |
@@ -42,4 +44,12 @@ Check the purpose of each operation, function responsibilities, evaluation order
 
 Stop if the premise conflicts with an existing guarantee. For example, reject a faster import that discards a distinct source origin to deduplicate identical bytes. Never remove the compatibility test to make the change pass.
 
-Escalate a new dependency, weakened test, changed assumption or proposed exception. Use the linked issue or a review comment for reproduction steps, checks that CI cannot show, remaining uncertainty and the specific decision you need. A sole maintainer records a separate review pass for high-impact work. Do not treat an agent summary as approval.
+In the linked issue or a review comment, describe the shortest reproduction, intended behavior, checks run and remaining uncertainty. Link existing results where possible. Flag a new dependency, changed assumption, skipped or weakened check or proposed exception. Ask one specific question when a decision is needed.
+
+For example, the following notes belong with the review.
+
+- **Ship** — Open the source menu. The corrected label reads “Import”. The browser test and visual check passed.
+- **Show** — Search for “Holding position.” Compare both previews with their original lines. The sample preserves punctuation. Long quotations remain untested.
+- **Ask** — Import two sources with identical bytes and different origins. Migrate once. The count still matches, but the test cannot detect swapped origins. Does each reference still open the original source and passage?
+
+For a migration, the human reviewer records the expected source and passage for each reference from the original project before inspecting the output. Compare every reference and read the critical path line by line. A sole maintainer records a separate review pass for high-impact work. Do not treat an agent summary as approval.

@@ -22,4 +22,6 @@ Follow the title and description conventions of recent Doodle pull requests. If 
 
 Explain why the change matters in short paragraphs. Start with the problem or the need. Include constraints that affect the decision. Omit headings, file lists and validation results. The diff and CI show those details.
 
-Link the related issue. If a risk or an unverified assumption needs a decision, raise it directly with the reviewer.
+Link the related issue. Assess each change by the impact and visibility of a failure. Follow [Ship, Show or Ask](CONTRIBUTING.md#review-a-change) for the actual change, even if the issue label differs.
+
+Use the linked issue or a review comment for a short reproduction, expected behavior, checks run and remaining uncertainty. When a human decision is needed, ask one specific question there. Flag new dependencies, changed assumptions and skipped or weakened checks.
