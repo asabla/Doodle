@@ -13,7 +13,9 @@ test("reports the running build from the local service", async () => {
 
 test("distinguishes an empty reply, a server error and a lost connection", async () => {
   const empty = await serverStatus(async () => new Response(""));
-  const failed = await serverStatus(async () => new Response(null, { status: 500 }));
+  const failed = await serverStatus(
+    async () => new Response(null, { status: 500 }),
+  );
   const offline = await serverStatus(async () => {
     throw new Error("offline");
   });
@@ -21,4 +23,9 @@ test("distinguishes an empty reply, a server error and a lost connection", async
   assert.match(empty, /empty version/);
   assert.match(failed, /server returned an error/);
   assert.match(offline, /Connection lost/);
+});
+
+test("rejects a multiline version before displaying it", async () => {
+  const message = await serverStatus(async () => new Response("dev\nextra"));
+  assert.match(message, /invalid version/);
 });

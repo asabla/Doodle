@@ -17,7 +17,8 @@ help:
 	  'make setup-go  Install the pinned Go checks without npm.' \
 	  'make -j3 check-go PKG=./internal/server  Test, vet and lint one package.' \
 	  'make setup     Install pinned checks for this checkout.' \
-	  'make web       Check browser types and run web tests.' \
+	  'make web       Check browser types and run unit tests.' \
+	  'make -j4 check-web  Run all web checks, including Chrome.' \
 	  'make check     Run Go and web tests plus type checks.' \
 	  'make bench     Time clean and incremental builds in a temporary copy.' \
 	  'make fmt       Format Go source and imports.' \
@@ -47,9 +48,22 @@ corpus:
 verify: corpus
 
 web:
-	@test -x node_modules/.bin/tsc || { echo 'Run make setup first.'; exit 1; }
-	node_modules/.bin/tsc --noEmit
-	node --test web/*.test.js
+	@test -f node_modules/typescript-native/bin/tsc || { echo 'Run make setup first.'; exit 1; }
+	node node_modules/typescript-native/bin/tsc --noEmit
+	node --test 'web/**/*.test.js'
+
+.PHONY: check-web web-lint web-format web-markup web-css web-browser
+check-web: web web-lint web-format web-markup web-css web-browser
+web-lint:
+	node_modules/.bin/eslint 'web/**/*.{js,ts}' --max-warnings=0
+web-format:
+	node_modules/.bin/prettier --check 'web/**/*.{js,ts,html,css}'
+web-markup:
+	node_modules/.bin/html-validate 'web/**/*.html'
+web-css:
+	node_modules/.bin/stylelint 'web/**/*.css'
+web-browser:
+	node --test tools/connection.test.mjs
 
 check: test web
 
@@ -77,4 +91,4 @@ bench:
 
 # A local package selection must never narrow the merge checks.
 verify: override PKG := ./...
-verify: check-go web race smoke
+verify: check-go check-web race smoke

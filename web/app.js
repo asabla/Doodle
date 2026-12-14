@@ -7,10 +7,22 @@ if (!status || !button) {
 }
 
 const refresh = async () => {
-  button.disabled = true;
-  status.textContent = await serverStatus(fetch);
-  button.disabled = false;
+  // Keep the focused button in the tab order while the request is in flight.
+  if (button.ariaDisabled === "true") {
+    return;
+  }
+
+  button.ariaDisabled = "true";
+  try {
+    status.textContent = await serverStatus(fetch);
+  } finally {
+    button.ariaDisabled = "false";
+  }
 };
 
-button.addEventListener("click", refresh);
+button.addEventListener("click", () => {
+  refresh().catch(() => {
+    status.textContent = "Could not check the connection.";
+  });
+});
 await refresh();

@@ -7,10 +7,18 @@
     "node": ">=24"
   },
   "devDependencies": {
-    "typescript": "7.0.2"
+    "@stylistic/eslint-plugin": "6.1.0",
+    "eslint": "10.17.0",
+    "html-validate": "11.29.0",
+    "playwright-core": "1.66.0",
+    "prettier": "3.10.3",
+    "stylelint": "17.16.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0",
+    "typescript-native": "npm:typescript@7.0.2"
   },
   "scripts": {
-    "check": "tsc --noEmit",
-    "test": "node --test web/*.test.js"
+    "check": "node node_modules/typescript-native/bin/tsc --noEmit",
+    "test": "node --test 'web/**/*.test.js'"
   }
 }

@@ -13,6 +13,10 @@ export async function serverStatus(request) {
       return "The server returned an empty version.";
     }
 
+    if (version.length > 128 || /[\r\n]/.test(version)) {
+      return "The server returned an invalid version.";
+    }
+
     return `Connected to Doodle · ${version}`;
   } catch {
     return "Connection lost. Check that doodle serve is running.";
