@@ -25,6 +25,14 @@ When updating the linter, try functions at each limit and one above it in a temp
 
 Use strict TypeScript for the browser modules through checked JavaScript. Keep third-party code and generated files separate. Serve each new public file explicitly in `web/assets.go` and add it to `web/bundle.go`. Check the packaged version as well as the dev server.
 
+Run `make web` during edits and `make -j4 check-web` for the complete browser checks. Run `make web-browser` to repeat the keyboard test. Playwright drives a local Chrome or Chromium with a temporary profile and simulated HTTP responses. The test holds a request open while the user presses Space again, then checks focus and retry after a network failure.
+
+TypeScript 7 checks production modules. The pinned ESLint parser still requires the TypeScript 6 API. Invoke the native checker through Make or `npm run check` to avoid ambiguous `tsc` links. Remove the second compiler when the parser supports the native version. Node unit tests run separately from the browser type environment.
+
+The Go module ignores only the top-level `node_modules` tree. ESLint's transitive dependency `flatted` ships unrelated Go code. A web tool installation must leave the set of Go packages unchanged.
+
+Use Prettier for web formatting. ESLint requires braces and one statement per line. The [reference limits](https://code-intent-evidence.emilsoderling.chatgpt.site/#languages) of 40 statements and 15 independent paths leave room for the connection handler's guard, request and cleanup to stay together. Reassess the limits with the first complex editor. Handle promise failures explicitly. Validate external values before use. Explain an exception at the offending line and name the rule. Never disable a check for the entire project to accommodate one handler.
+
 ## Commits and pull requests
 
 Use [Conventional Commits](AGENTS.md#commits). A commit body is optional. Follow the [pull request conventions](AGENTS.md#pull-requests) for the title and description. Explain why the change matters in plain paragraphs. Leave headings, file lists and validation results out of both bodies.

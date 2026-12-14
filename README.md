@@ -36,12 +36,13 @@ make -j4 check
 make -j4 verify
 ```
 
-Setup downloads the pinned linter and TypeScript checker into this worktree. Only setup needs network access. The browser uses native JavaScript modules checked by TypeScript. The installed binary never invokes Node.
+Setup installs the pinned development tools in this worktree. For full verification, install Chrome or Chromium. Set `CHROME_BIN` to its executable if it is outside the standard Linux or macOS locations. The checks run offline. The installed binary never invokes Node or launches a browser.
 
 | Command | Use |
 | --- | --- |
 | `make test PKG=./internal/server` | Test one Go package with Go alone |
 | `make web` | Check browser types and run browser logic tests under Node |
+| `make -j4 check-web` | Include formatting, lint, markup, CSS and keyboard checks |
 | `make -j4 check` | Run both test suites and the type checker |
 | `make smoke` | Run two packaged servers from a directory without source files |
 | `make -j4 verify` | Include vet, formatting, static checks, the race detector and smoke tests |

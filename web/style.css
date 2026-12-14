@@ -1,6 +1,8 @@
 :root {
   color-scheme: light dark;
-  font: 1rem/1.5 system-ui, sans-serif;
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
 }
 
 body {
@@ -27,6 +29,6 @@ button {
   border-radius: 0.4rem;
 }
 
-button:disabled {
+button[aria-disabled="true"] {
   opacity: 0.65;
 }
