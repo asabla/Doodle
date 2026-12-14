@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>North Sound · Doodle walkthrough</title>
+    <link rel="stylesheet" href="desk.css" />
+    <script defer src="desk.js"></script>
+  </head>
+  <body>
+    <header>
+      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+        <rect width="26" height="26" rx="6" fill="#285950" />
+        <path
+          d="M7 6h5a7 7 0 1 1-5 12q-3-4 4-6t1 9"
+          fill="none"
+          stroke="#fff"
+          stroke-width="2.2"
+          stroke-linecap="round"
+        />
+      </svg>
+      <strong>Doodle</strong><span class="slash">/</span>North Sound
+      <button type="button" id="commands">
+        Find or run a command <kbd>Ctrl K</kbd>
+      </button>
+      <small>Local walkthrough</small>
+    </header>
+    <nav aria-label="Explorer">
+      <h2>Saved views</h2>
+      <button type="button" data-filter="">
+        All questions <small>512</small>
+      </button>
+      <button type="button" data-filter="H07.wav">
+        Audio questions <small>256</small>
+      </button>
+      <button type="button" data-filter="marker.webm">
+        Video questions <small>256</small>
+      </button>
+      <h2>Sources</h2>
+      <button type="button" data-file="log"><em>TXT</em>Vessel log</button>
+      <button type="button" data-file="station">
+        <em>CSV</em>Station readings
+      </button>
+      <button type="button" data-file="scan">
+        <em>PNG</em
+        ><span class="crop"
+          >Ship clock calibration and station cross-check</span
+        >
+      </button>
+      <button type="button" data-file="code">
+        <em>GIT</em>Monitor history
+      </button>
+      <button type="button" data-file="audio"><em>WAV</em>H07 recording</button>
+      <button type="button" data-file="video">
+        <em>VP8</em>Marker footage
+      </button>
+      <div class="grow"></div>
+      <button type="button" id="toggle">Simulate missing log</button>
+    </nav>
+    <main>
+      <div role="group" id="views" class="bar" aria-label="Open views">
+        <button type="button" data-view="map">Incident map</button>
+        <button type="button" data-view="clock">Clock comparison</button>
+        <button type="button" data-view="questions">Questions</button>
+      </div>
+      <section id="map" aria-label="Incident map">
+        <div class="tools">
+          <button type="button" id="less" aria-label="Zoom out">−</button>
+          <button type="button" id="zoom" title="Reset zoom">100%</button>
+          <button type="button" id="more" aria-label="Zoom in">+</button>
+          <span class="grow"></span>
+          <button type="button" id="connect">Connect</button>
+          <button type="button" id="remove">Remove from map</button>
+          <button type="button" id="undo" disabled>Undo</button>
+        </div>
+        <div
+          role="group"
+          id="viewport"
+          tabindex="0"
+          aria-label="Scrollable map"
+        >
+          <div id="extent">
+            <div id="world">
+              <svg
+                id="edges"
+                width="1800"
+                height="1200"
+                aria-hidden="true"
+              ></svg>
+            </div>
+          </div>
+        </div>
+        <div class="hint">
+          Select a card to read its source. Drag or use arrow keys to move it.
+        </div>
+      </section>
+      <section id="clock" hidden>
+        <h1>Clock comparison</h1>
+        <p>18 June 2026 · Alva and station H07</p>
+        <div class="line">
+          <button type="button" data-file="log">08:40:00 ship</button> +
+          <label
+            >Correction
+            <input
+              id="shift"
+              type="number"
+              step="1"
+              value="120"
+              min="-600"
+              max="600"
+            />
+            s</label
+          >
+        </div>
+        <output id="result" aria-live="polite"></output>
+        <div class="line">
+          <button type="button" data-file="scan">Check scan</button
+          ><button type="button" data-file="code">Trace calculation</button>
+        </div>
+        <h2>Station readings · UTC</h2>
+        <div id="readings"></div>
+        <p>
+          Raw samples stay on station time. The correction applies to the log
+          only.
+        </p>
+      </section>
+      <section id="questions" aria-label="Questions" hidden>
+        <div class="tools">
+          <input
+            type="search"
+            id="filter"
+            placeholder="Filter by ID, filename or interval"
+            aria-label="Filter questions"
+          /><span id="count"></span>
+        </div>
+        <div
+          id="queue"
+          role="group"
+          aria-label="Question list. Use up and down arrows to move."
+        ></div>
+      </section>
+    </main>
+    <aside aria-label="Source reader">
+      <div class="bar">
+        <strong id="readerTitle">Vessel log</strong
+        ><button type="button" id="back">Back to work</button>
+      </div>
+      <div id="reader"></div>
+      <div class="tools">
+        <button type="button" id="place">Place on map</button
+        ><button type="button" id="compare">Compare accounts</button>
+      </div>
+    </aside>
+    <footer>
+      <span id="notice" role="status">North Sound · 18 June 2026</span>
+    </footer>
+    <dialog aria-label="Command search">
+      <form method="dialog"><button type="submit">Close</button></form>
+      <input
+        id="query"
+        type="search"
+        placeholder="Search views, sources and actions"
+        aria-label="Search commands"
+      />
+      <div id="matches"></div>
+    </dialog>
+  </body>
+</html>
