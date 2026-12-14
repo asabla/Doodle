@@ -1,5 +1,15 @@
 version: "2"
 
+run:
+  tests: true
+  # Independent worktrees must be able to run their checks at the same time.
+  allow-parallel-runners: true
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  uniq-by-line: false
+
 linters:
   default: standard
   enable:

@@ -17,7 +17,11 @@ The contributor who changes a dependency updates its manifest and lockfile toget
 
 ## Quality checks
 
-Run `make setup` after a tool pin changes. Use `make fmt` to apply gofumpt and goimports. The linter checks unchecked errors, spacing and complexity. The local limits are 40 statements, 15 cyclomatic complexity and 20 cognitive complexity. These limits identify code for closer review. Physical line count has no limit. Keep exceptions narrow and explain each one.
+For Go work, run `make setup-go` once per checkout and after a linter update. The pinned golangci-lint release includes gofumpt and goimports. Run `make -j3 check-go PKG=./internal/server` to test, vet and lint a package without installing Node. Use the same `PKG` with `make fmt` or `make race`. Omit it for all packages. The race detector needs a supported host and a C compiler. Run `make setup` for the full suite. `make -j4 verify` always checks the whole repository.
+
+The limits for handwritten Go, including tests, are 40 statements, 15 cyclomatic complexity and 20 cognitive complexity. Statement count leaves room for multiline literals and explicit error handling. Branch count flags functions with many paths to test. Cognitive complexity flags nested decisions. For example, keep flag validation in `serve` and listener ownership in `server.Start`. Review the point where responsibility for closing the listener passes to the HTTP server. A passing score cannot establish that the failure path releases it.
+
+When updating the linter, try functions at each limit and one above it in a temporary module. Confirm the higher values fail. Check an ignored error and a deliberate data race separately. Apply the formatters twice and check that the second pass changes nothing. Keep exceptions narrow and explain each one.
 
 Use strict TypeScript for the browser modules through checked JavaScript. Keep third-party code and generated files separate. Serve each new public file explicitly in `web/assets.go` and add it to `web/bundle.go`. Check the packaged version as well as the dev server.
 
