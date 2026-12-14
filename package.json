@@ -1,0 +1,16 @@
+{
+  "name": "doodle-web-checks",
+  "private": true,
+  "type": "module",
+  "packageManager": "npm@11.21.3",
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --test web/*.test.js"
+  }
+}

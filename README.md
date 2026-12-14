@@ -2,4 +2,49 @@
 
 A local research workspace for people and their tools. The first release will connect source material, notes and questions on a freeform canvas.
 
-See the [delivery plan](https://github.com/asabla/Doodle/issues/1) and the [independent starting points](https://github.com/asabla/Doodle/issues?q=is%3Aissue%20label%3A%22start%20here%22).
+This first build serves a connection check and reports its version. It does not open research projects yet.
+
+## Run from a checkout
+
+Install Go 1.27.5 and GNU Make. Run this from the repository root.
+
+```sh
+make dev
+```
+
+Open the printed loopback URL. Edit a file under `web/` and refresh the browser. The development server reads the public files on each request. Restart it after a Go change. Use Ctrl+C to stop.
+
+The default port is dynamic so two worktrees can run together. Use `make dev PORT=8080` for a fixed address. The direct Go command is `go run -tags dev ./cmd/doodle serve`.
+
+## Build a portable executable
+
+```sh
+make build
+./bin/doodle version
+./bin/doodle serve
+```
+
+The Go compiler embeds the web files. You can move the executable to an empty directory on the same platform. The build uses the Go standard library and local assets. It needs no package install, JavaScript bundler or external service. Go caches unchanged packages between builds.
+
+## Check a change
+
+Use Linux or macOS on x86-64 or ARM64 for the full check suite. Install Node.js from `.node-version`, npm, curl, tar, a SHA-256 utility and a C compiler for race detection. On Windows use WSL for these development commands.
+
+```sh
+make setup
+make -j4 check
+make -j4 verify
+```
+
+Setup downloads the pinned linter and TypeScript checker into this worktree. Only setup needs network access. The browser uses native JavaScript modules checked by TypeScript. The installed binary never invokes Node.
+
+| Command | Use |
+| --- | --- |
+| `make test PKG=./internal/server` | Test one Go package with Go alone |
+| `make web` | Check browser types and run browser logic tests under Node |
+| `make -j4 check` | Run both test suites and the type checker |
+| `make smoke` | Run two packaged servers from a directory without source files |
+| `make -j4 verify` | Include vet, formatting, static checks, the race detector and smoke tests |
+| `make bench` | Measure clean, unchanged, Go edit and embedded CSS builds in an isolated copy with a temporary Go cache |
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) for the review policy. See the [delivery plan](https://github.com/asabla/Doodle/issues/1) and [independent starting points](https://github.com/asabla/Doodle/issues?q=is%3Aissue%20label%3A%22start%20here%22).

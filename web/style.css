@@ -1,0 +1,32 @@
+:root {
+  color-scheme: light dark;
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+}
+
+header {
+  padding: 1rem 2rem;
+  border-bottom: 1px solid color-mix(in srgb, CanvasText 20%, Canvas);
+}
+
+main {
+  max-width: 46rem;
+  margin: 12vh auto;
+  padding: 0 2rem;
+}
+
+button {
+  background: light-dark(#4839ae, #c0b9ff);
+  color: light-dark(white, #211b45);
+  padding: 0.6rem 1rem;
+  font: inherit;
+  border: 0;
+  border-radius: 0.4rem;
+}
+
+button:disabled {
+  opacity: 0.65;
+}

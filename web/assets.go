@@ -1,0 +1,28 @@
+// Package web exposes only the public files of the browser client.
+package web
+
+import (
+	"io/fs"
+	"net/http"
+)
+
+// Register keeps test files and Go source private in both build modes.
+func Register(mux *http.ServeMux) {
+	mux.HandleFunc("GET /{$}", asset("index.html", "text/html; charset=utf-8"))
+	mux.HandleFunc("GET /style.css", asset("style.css", "text/css; charset=utf-8"))
+	mux.HandleFunc("GET /app.js", asset("app.js", "text/javascript; charset=utf-8"))
+	mux.HandleFunc("GET /status.js", asset("status.js", "text/javascript; charset=utf-8"))
+}
+
+func asset(name, mediaType string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		data, err := fs.ReadFile(assets, name)
+		if err != nil {
+			http.Error(w, "Cannot load "+name, http.StatusInternalServerError)
+			return
+		}
+
+		w.Header().Set("Content-Type", mediaType)
+		_, _ = w.Write(data)
+	}
+}
