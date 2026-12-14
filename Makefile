@@ -83,6 +83,14 @@ vet:
 race:
 	CGO_ENABLED=1 go test -race $(PKG)
 
+.PHONY: boundaries
+boundaries:
+	go test -count=1 ./tools/boundary
+	node --test tools/boundaries.test.mjs tools/workspace.test.mjs
+	node tools/boundaries.mjs
+
+verify: boundaries
+
 smoke: build
 	node --test tools/smoke.test.mjs
 
