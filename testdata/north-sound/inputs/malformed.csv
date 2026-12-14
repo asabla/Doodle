@@ -1,0 +1,3 @@
+id,station_time,level_db
+M-01,08:42:00
+M-02,08:42:01,broken,unexpected

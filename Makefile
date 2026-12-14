@@ -36,6 +36,12 @@ build:
 test:
 	go test $(PKG)
 
+.PHONY: corpus
+corpus:
+	node --test testdata/north-sound/build.test.mjs
+
+verify: corpus
+
 web:
 	@test -x node_modules/.bin/tsc || { echo 'Run make setup first.'; exit 1; }
 	node_modules/.bin/tsc --noEmit
