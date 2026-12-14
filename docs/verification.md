@@ -1,0 +1,27 @@
+# Verify a change
+
+Run `make setup` once per checkout and after a tool update. See the [host requirements](../README.md#check-a-change). Stage new files so the integrity scan can see them. Run `make -j4 verify` before review. A package selection cannot narrow this command.
+
+## Reproduce a failure
+
+Open the failing job in the [Verify workflow](https://github.com/asabla/Doodle/actions/workflows/verify.yml). Find its first failed command. Use the same target locally.
+
+| Job | Setup | Repeat | Checks |
+| --- | --- | --- | --- |
+| go | `make setup-go` | `make -j4 verify-go` | Go tests, vet, formatting, lint and race detection |
+| web | `make setup-web` | `make -j4 verify-web` | Types, unit tests, formatting, lint, HTML, CSS and keyboard interaction in Chrome |
+| integration | `make setup-integration` | `make -j4 verify-integration` | Build inputs, secret scan, workflow tests, contracts, sample corpus, package boundaries, portable build and smoke tests |
+
+If a client is stale, check the schema change first. Run `make generate-client`, inspect the diff and run `make contracts`. For an unexpected change to the checkout, run `git status --short` and inspect the files. Each CI job runs `make ci-clean` after verification. Use it locally only when starting from a clean checkout.
+
+The three jobs run in parallel on pull requests, merge groups and pushes to main. The final job, `verify`, reports each result. It requires three successes. A skipped, failed or cancelled prerequisite cannot give a passing result. If the entire run stops, require a completed success for the latest revision. No path exclusions apply.
+
+Run `make check-ci` to test the triggers, job commands and result handling. Add each new mandatory check to a shared Make target and its regression test in the same change. Keep [online release checks and publishing credentials](../SECURITY.md) separate from pull requests.
+
+## Protect main
+
+On 2026-12-14 GitHub reported that main was unprotected, required status checks were off and the repository ruleset list was empty. The integration received HTTP 403 for the branch protection endpoint and could not change the settings. A failed workflow alone does not block a merge here.
+
+The intended rule for main requires a pull request, an up-to-date branch and the `verify` status from GitHub Actions. Apply it to administrators too. Block direct pushes, force pushes and deletion. Keep this check name unique. After activation, use a disposable pull request to confirm a failed job blocks merging, then correct the failure and confirm the new revision passes. Record the rule and both runs in [#11](https://github.com/asabla/Doodle/issues/11).
+
+Until the rule is active, the maintainer must check the final result on the current revision before merging. Always require [human review](../CONTRIBUTING.md#review-a-change) for high-impact changes, including changes to the workflow, its tests, permissions and pinned inputs. Inspect the diff for ways to omit or weaken a check. A sole maintainer records a separate review pass on the pull request. An agent cannot approve its own work.

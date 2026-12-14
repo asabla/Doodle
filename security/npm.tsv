@@ -140,7 +140,7 @@ transitive	is-number	7.0.0	MIT
 transitive	is-path-inside	4.0.0	MIT
 transitive	isexe	2.0.0	ISC
 transitive	js-tokens	4.0.0	MIT
-transitive	js-yaml	4.3.3	MIT
+direct	js-yaml	4.3.3	MIT
 transitive	json-parse-even-better-errors	2.3.1	MIT
 transitive	json-schema-traverse	0.4.1	MIT
 transitive	json-stable-stringify-without-jsonify	1.0.1	MIT

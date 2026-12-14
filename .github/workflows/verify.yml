@@ -2,6 +2,7 @@ name: Verify
 
 on:
   pull_request:
+  merge_group:
   push:
     branches: [main]
 
@@ -13,8 +14,37 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
-    name: verify
+  go:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.mod
+      - run: make setup-go
+      - run: make -j4 verify-go
+      - run: make ci-clean
+
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: make setup-web
+      - run: make -j4 verify-web
+      - run: make ci-clean
+
+  integration:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -29,9 +59,25 @@ jobs:
         with:
           node-version-file: .node-version
           cache: npm
-      - run: make setup
-      - run: make -j4 verify
-      - name: Check for generated changes
+      - run: make setup-integration
+      - run: make -j4 verify-integration
+      - run: make ci-clean
+
+  # Keep the required status independent of checkout, caches and project code.
+  verify:
+    name: verify
+    if: always()
+    needs: [go, web, integration]
+    permissions: {}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require every verification job to succeed
+        shell: bash
+        env:
+          GO_RESULT: ${{ needs.go.result }}
+          WEB_RESULT: ${{ needs.web.result }}
+          INTEGRATION_RESULT: ${{ needs.integration.result }}
         run: |
-          git status --short
-          test -z "$(git status --porcelain)"
+          echo "go=$GO_RESULT web=$WEB_RESULT integration=$INTEGRATION_RESULT"
+          [[ "$GO_RESULT" == success && "$WEB_RESULT" == success && "$INTEGRATION_RESULT" == success ]]

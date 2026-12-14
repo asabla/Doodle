@@ -48,4 +48,6 @@ Setup installs the pinned development tools in this worktree. For full verificat
 | `make -j4 verify` | Include vet, formatting, static checks, the race detector and smoke tests |
 | `make bench` | Measure clean, unchanged, Go edit and embedded CSS builds in an isolated copy with a temporary Go cache |
 
+See [verification and branch rules](docs/verification.md) to reproduce a failed CI job or review a change to the required checks.
+
 Read [the local privacy design](docs/project-privacy.md) before adding access to research data. Read [CONTRIBUTING.md](CONTRIBUTING.md) for the review policy. See the [delivery plan](https://github.com/asabla/Doodle/issues/1) and [independent starting points](https://github.com/asabla/Doodle/issues?q=is%3Aissue%20label%3A%22start%20here%22).

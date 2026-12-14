@@ -10,6 +10,7 @@
     "@stylistic/eslint-plugin": "6.1.0",
     "eslint": "10.17.0",
     "html-validate": "11.29.0",
+    "js-yaml": "4.3.3",
     "playwright-core": "1.66.0",
     "prettier": "3.10.3",
     "stylelint": "17.16.0",
