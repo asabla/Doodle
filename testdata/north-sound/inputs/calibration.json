@@ -1,0 +1,9 @@
+{
+  "date": "2026-06-18",
+  "shipToStationSeconds": 120,
+  "stationClock": "UTC",
+  "recordingStarts": {
+    "H07.wav": "08:41:59",
+    "marker.webm": "08:41:59"
+  }
+}

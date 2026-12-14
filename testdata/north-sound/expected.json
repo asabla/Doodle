@@ -1,0 +1,75 @@
+{
+  "sha256": {
+    "H03.csv": "2d5af23cd8a7a14913025b6709c6192f930263f45c6e51f347d0d9d5fd8dbf03",
+    "H07.csv": "175f3e7a8f4704c7fc9d63019b2e98de063a6438e853ecde9ee0698403593a72",
+    "H07.wav": "0500217a8b5b27f052a97b6133729bb9436210265c60bafeee0abbe58e76b928",
+    "archive-H07.csv": "175f3e7a8f4704c7fc9d63019b2e98de063a6438e853ecde9ee0698403593a72",
+    "calibration.json": "28c619252061874fc69e38bc67415975873c7644b05430bec71b488fdef76a4a",
+    "clock-scan.png": "2f2837c16d18f34a786d3f64bf0e82d5e89cddc83d4d75a36ff9a0e3fdfabb08",
+    "malformed.csv": "8db4202ba3314b03b74054f43a7d0dd2129f70fcda1c4e6e360ecffcd86c432b",
+    "marker.png": "875d6e82a17682fcdb58ccd95e2c52c7541937197851ecd92f15dbc6beab6c1c",
+    "marker.vtt": "09e8df4d4332afbdf0fc6e3f90181aac9aa0449691816a8cd5bb5ee68f0f94a6",
+    "marker.webm": "0fed09f5e501cd5d3535cf88ab299364484898ac61289489d40bea5eebc77ba3",
+    "questions.jsonl": "0f686679b29187761809868eef731740a167194c4143c15eb7d557652f22a2fb",
+    "vessel-log.txt": "37bf4d0bb4947d2c8c433dc28464c3716a4f86f83f4fa2c4974f136c09df8765"
+  },
+  "commits": ["bb13441299a646dd69c8dde18952d126a83002c0", "2bad2f9c972553c8cfe5005228d15850cb1d245f"],
+  "log": {
+    "file": "vessel-log.txt",
+    "line": 3,
+    "shipTime": "08:40:00",
+    "stationTime": "08:42:00",
+    "passage": "Port engine started.",
+    "quote": "Holding position.",
+    "quoteLines": [2, 4],
+    "untimedLine": 4
+  },
+  "page": {
+    "file": "clock-scan.png",
+    "page": 1,
+    "passage": "Ship clock offset +120 s"
+  },
+  "stations": {
+    "H07.csv": {
+      "ids": ["H07-01", "H07-02", "H07-03", "H07-04", "H07-05"],
+      "peak": ["H07-03", "08:42:00", 97]
+    },
+    "H03.csv": {
+      "ids": ["H03-01", "H03-02", "H03-03", "H03-04", "H03-05"],
+      "peak": ["H03-04", "08:42:01", 65]
+    }
+  },
+  "cause": "unknown",
+  "image": {
+    "file": "marker.png",
+    "xywh": [40, 24, 40, 32],
+    "rgb": [255, 212, 92]
+  },
+  "recordings": {
+    "H07.wav": {
+      "startUTC": "08:41:59",
+      "toneMs": [1000, 1250],
+      "samples": [8000, 10000]
+    },
+    "marker.webm": {
+      "startUTC": "08:41:59",
+      "whiteMarkerMs": [1000, 1250],
+      "frames": [8, 10],
+      "caption": "White marker visible."
+    }
+  },
+  "code": [
+    {
+      "commit": "bb13441299a646dd69c8dde18952d126a83002c0",
+      "path": "align.py",
+      "line": 2,
+      "passage": "    offset_s = 120"
+    },
+    {
+      "commit": "2bad2f9c972553c8cfe5005228d15850cb1d245f",
+      "path": "timing.py",
+      "line": 2,
+      "passage": "    offset_s = 120"
+    }
+  ]
+}
