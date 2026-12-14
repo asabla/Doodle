@@ -38,6 +38,21 @@ dev:
 build:
 	go build -buildvcs=false -o bin/doodle ./cmd/doodle
 
+.PHONY: contracts generate-client
+CONTRACT_TSC := $(firstword $(wildcard node_modules/typescript-native/bin/tsc node_modules/typescript/bin/tsc))
+
+generate-client:
+	node contracts/generate.mjs --write
+
+contracts:
+	node contracts/generate.mjs
+	@test -n "$(CONTRACT_TSC)" || { echo 'Run make setup first.'; exit 1; }
+	node $(CONTRACT_TSC) -p contracts/tsconfig.json
+	go test ./contracts/...
+	node --test contracts/conformance.test.mjs
+
+verify: contracts
+
 test:
 	go test $(PKG)
 

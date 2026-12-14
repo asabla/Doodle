@@ -1,0 +1,128 @@
+[
+  {
+    "name": "discover",
+    "valid": true,
+    "request": {"version":1,"operation":"discover"},
+    "response": {"version":1,"kind":"capabilities","operations":["discover","changes","editNote","cancel","resolve"]}
+  },
+  {
+    "name": "empty page",
+    "valid": true,
+    "request": {"version":1,"projectId":"north","operation":"changes","cursor":null,"limit":1},
+    "response": {"version":1,"kind":"changes","items":[],"next":null}
+  },
+  {
+    "name": "resolve passage",
+    "valid": true,
+    "request": {"version":1,"projectId":"north","operation":"resolve","sourceVersionId":"log-v1","selector":{"kind":"text","startByte":98,"endByte":118}},
+    "response": {"version":1,"kind":"resolved","reference":{"projectId":"north","id":"r1","sourceVersionId":"log-v1","selector":{"kind":"text","startByte":98,"endByte":118}}}
+  },
+  {
+    "name": "reversed range",
+    "valid": false,
+    "request": {"version":1,"projectId":"north","operation":"resolve","sourceVersionId":"log-v1","selector":{"kind":"text","startByte":120,"endByte":118}},
+    "response": {"version":1,"kind":"error","code":"invalidSelector","currentRevision":null}
+  },
+  {
+    "name": "missing start",
+    "valid": false,
+    "request": {"version":1,"projectId":"north","operation":"resolve","sourceVersionId":"log-v1","selector":{"kind":"text","endByte":118}},
+    "response": {"version":1,"kind":"error","code":"invalidSelector","currentRevision":null}
+  },
+  {
+    "name": "wrong source version",
+    "valid": true,
+    "request": {"version":1,"projectId":"north","operation":"resolve","sourceVersionId":"log-v2","selector":{"kind":"text","startByte":98,"endByte":118}},
+    "response": {"version":1,"kind":"error","code":"notFound","currentRevision":null}
+  },
+  {
+    "name": "edit",
+    "valid": true,
+    "request": {"version":1,"projectId":"north","operation":"editNote","id":"n1","expectedRevision":1,"key":"request-a","text":"Times match. Cause unknown."},
+    "response": {"version":1,"kind":"saved","note":{"projectId":"north","id":"n1","revision":2,"text":"Times match. Cause unknown.","referenceIds":["r1"]}}
+  },
+  {
+    "name": "retry",
+    "valid": true,
+    "request": {"version":1,"projectId":"north","operation":"editNote","id":"n1","expectedRevision":1,"key":"request-a","text":"Times match. Cause unknown."},
+    "response": {"version":1,"kind":"saved","note":{"projectId":"north","id":"n1","revision":2,"text":"Times match. Cause unknown.","referenceIds":["r1"]}}
+  },
+  {
+    "name": "same key, different content",
+    "valid": true,
+    "request": {"version":1,"projectId":"north","operation":"editNote","id":"n1","expectedRevision":1,"key":"request-a","text":"Different"},
+    "response": {"version":1,"kind":"error","code":"keyReuse","currentRevision":null}
+  },
+  {
+    "name": "stale revision",
+    "valid": true,
+    "request": {"version":1,"projectId":"north","operation":"editNote","id":"n1","expectedRevision":1,"key":"request-b","text":"Times match. Cause unknown."},
+    "response": {"version":1,"kind":"error","code":"conflict","currentRevision":2}
+  },
+  {
+    "name": "unsupported version",
+    "valid": false,
+    "request": {"version":2,"projectId":"north","operation":"editNote","id":"n1","expectedRevision":1,"key":"request-a","text":"Times match. Cause unknown."},
+    "response": {"version":1,"kind":"error","code":"unsupportedVersion","currentRevision":null}
+  },
+  {
+    "name": "null revision",
+    "valid": false,
+    "request": {"version":1,"projectId":"north","operation":"editNote","id":"n1","expectedRevision":null,"key":"request-a","text":"Times match. Cause unknown."},
+    "response": {"version":1,"kind":"error","code":"invalidRequest","currentRevision":null}
+  },
+  {
+    "name": "cancel queued job",
+    "valid": true,
+    "request": {"version":1,"projectId":"north","operation":"cancel","id":"j1","key":"request-a","expectedRevision":1},
+    "response": {"version":1,"kind":"cancellation","job":{"projectId":"north","id":"j1","revision":2,"status":"cancelled"}}
+  },
+  {
+    "name": "repeat cancellation",
+    "valid": true,
+    "request": {"version":1,"projectId":"north","operation":"cancel","id":"j1","key":"request-a","expectedRevision":1},
+    "response": {"version":1,"kind":"cancellation","job":{"projectId":"north","id":"j1","revision":2,"status":"cancelled"}}
+  },
+  {
+    "name": "first change",
+    "valid": true,
+    "request": {"version":1,"projectId":"north","operation":"changes","cursor":null,"limit":1},
+    "response": {"version":1,"kind":"changes","items":[{"projectId":"north","id":"e1","sequence":1,"targetId":"n1","revision":2,"actorId":"reviewer","at":"2026-06-18T08:42:00Z"}],"next":"e1"}
+  },
+  {
+    "name": "last change",
+    "valid": true,
+    "request": {"version":1,"projectId":"north","operation":"changes","cursor":"e1","limit":1},
+    "response": {"version":1,"kind":"changes","items":[{"projectId":"north","id":"e2","sequence":2,"targetId":"j1","revision":2,"actorId":"reviewer","at":"2026-06-18T08:42:00Z"}],"next":null}
+  },
+  {
+    "name": "cursor expired",
+    "valid": true,
+    "request": {"version":1,"projectId":"north","operation":"changes","cursor":"expired","limit":1},
+    "response": {"version":1,"kind":"error","code":"cursorExpired","currentRevision":null}
+  },
+  {
+    "name": "missing cursor",
+    "valid": false,
+    "request": {"version":1,"projectId":"north","operation":"changes","limit":1},
+    "response": {"version":1,"kind":"error","code":"invalidRequest","currentRevision":null}
+  },
+  {
+    "name": "another project",
+    "valid": true,
+    "request": {"version":1,"projectId":"unrelated","operation":"changes","cursor":null,"limit":1},
+    "response": {"version":1,"kind":"error","code":"notFound","currentRevision":null}
+  },
+  {
+    "name": "unrecognized field",
+    "valid": false,
+    "request": {"version":1,"projectId":"north","operation":"editNote","id":"n1","expectedRevision":1,"key":"request-a","text":"Times match. Cause unknown.","force":true},
+    "response": {"version":1,"kind":"error","code":"invalidRequest","currentRevision":null}
+  },
+  {
+    "name": "retry after later changes",
+    "valid": true,
+    "request": {"version":1,"projectId":"north","operation":"editNote","id":"n1","expectedRevision":1,"key":"request-a","text":"Times match. Cause unknown."},
+    "response": {"version":1,"kind":"saved","note":{"projectId":"north","id":"n1","revision":2,"text":"Times match. Cause unknown.","referenceIds":["r1"]}}
+  }
+]
