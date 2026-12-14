@@ -21,6 +21,14 @@ Run `make setup` after a tool pin changes. Use `make fmt` to apply gofumpt and g
 
 Use strict TypeScript for the browser modules through checked JavaScript. Keep third-party code and generated files separate. Serve each new public file explicitly in `web/assets.go` and add it to `web/bundle.go`. Check the packaged version as well as the dev server.
 
+## Commits and pull requests
+
+Use [Conventional Commits](AGENTS.md#commits). A commit body is optional. Follow the [pull request conventions](AGENTS.md#pull-requests) for the title and description. Explain why the change matters in plain paragraphs. Leave headings, file lists and validation results out of both bodies.
+
+For example, a description for a change to port selection could read as follows.
+
+> Developers often run two branches at once. Let each server choose an available port so starting a second checkout leaves the first one running.
+
 ## Review a change
 
 Check the purpose of each operation, function responsibilities, evaluation order, resource lifetime, accessibility and new boundaries. Use a behavioral test for meaningful risks. Check the expected result independently of the implementation.
@@ -34,4 +42,4 @@ Check the purpose of each operation, function responsibilities, evaluation order
 
 Stop if the premise conflicts with an existing guarantee. For example, reject a faster import that discards a distinct source origin to deduplicate identical bytes. Never remove the compatibility test to make the change pass.
 
-Escalate a new dependency, weakened test, changed assumption or proposed exception. The author must explain what changed and what remains uncertain. A sole maintainer records a separate review pass for high-impact work. Do not treat an agent summary as approval.
+Escalate a new dependency, weakened test, changed assumption or proposed exception. Use the linked issue or a review comment for reproduction steps, checks that CI cannot show, remaining uncertainty and the specific decision you need. A sole maintainer records a separate review pass for high-impact work. Do not treat an agent summary as approval.
