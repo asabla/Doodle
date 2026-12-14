@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { copyFile, mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { copyFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import test from "node:test";
+import { workspace } from "./workspace.mjs";
 
 async function start(t, binary, options) {
   const child = spawn(binary, ["serve"], {
@@ -31,18 +31,20 @@ async function start(t, binary, options) {
   return { url, child, exit };
 }
 
-test("two isolated processes serve embedded assets without a toolchain", {
-  timeout: 15000,
-}, async (t) => {
-  const cwd = await mkdtemp(join(tmpdir(), "doodle-smoke-"));
-  const binary = join(cwd, "doodle");
-  await copyFile("bin/doodle", binary);
-  const options = { cwd, env: { HOME: cwd, PATH: "" } };
+test(
+  "two isolated processes serve embedded assets without a toolchain",
+  {
+    timeout: 15000,
+  },
+  async (t) => {
+    const left = await workspace(t);
+    const right = await workspace(t);
+    const binary = join(left.cwd, "doodle");
+    await copyFile("bin/doodle", binary);
 
-  try {
-    const version = execFileSync(binary, ["version"], options).toString().trim();
-    const first = await start(t, binary, options);
-    const second = await start(t, binary, options);
+    const version = execFileSync(binary, ["version"], left).toString().trim();
+    const first = await start(t, binary, left);
+    const second = await start(t, binary, right);
     assert.notEqual(first.url, second.url);
 
     for (const path of ["", "app.js", "status.js", "style.css"]) {
@@ -54,13 +56,13 @@ test("two isolated processes serve embedded assets without a toolchain", {
     first.child.kill("SIGINT");
     assert.deepEqual(await first.exit, [0, null]);
 
-    const response = await fetch(second.url + "api/version", { signal: t.signal });
+    const response = await fetch(second.url + "api/version", {
+      signal: t.signal,
+    });
     assert.equal(response.status, 200);
     assert.equal(`doodle ${await response.text()}`, version);
 
     second.child.kill("SIGINT");
     assert.deepEqual(await second.exit, [0, null]);
-  } finally {
-    await rm(cwd, { force: true, recursive: true });
-  }
-});
+  },
+);
