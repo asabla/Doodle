@@ -7,13 +7,15 @@ PORT ?= 0
 PKG ?= ./...
 LINT := .tools/golangci-lint-2.16.0
 
-.PHONY: help setup dev build test web check verify lint fmt vet race smoke bench
+.PHONY: help setup setup-go dev build test web check check-go verify lint fmt vet race smoke bench
 
 help:
 	@printf '%s\n' \
 	  'make dev       Start a local server. Refresh after browser file edits.' \
 	  'make build     Embed the web client in bin/doodle.' \
 	  'make test      Run Go tests. Limit scope with PKG=./internal/server.' \
+	  'make setup-go  Install the pinned Go checks without npm.' \
+	  'make -j3 check-go PKG=./internal/server  Test, vet and lint one package.' \
 	  'make setup     Install pinned checks for this checkout.' \
 	  'make web       Check browser types and run web tests.' \
 	  'make check     Run Go and web tests plus type checks.' \
@@ -21,8 +23,10 @@ help:
 	  'make fmt       Format Go source and imports.' \
 	  'make -j4 verify  Run all checks, including race and binary smoke tests.'
 
-setup: $(LINT)
+setup: setup-go
 	npm ci --ignore-scripts --no-audit --no-fund
+
+setup-go: $(LINT)
 
 $(LINT):
 	sh tools/install-lint.sh "$@"
@@ -43,18 +47,21 @@ web:
 
 check: test web
 
+check-go: test vet lint
+
 fmt:
-	$(LINT) fmt ./...
+	$(LINT) fmt $(PKG)
 
 lint:
-	$(LINT) fmt --diff ./...
-	$(LINT) run ./...
+	@test -x $(LINT) || { echo 'Run make setup-go first.' >&2; exit 1; }
+	$(LINT) fmt --diff $(PKG)
+	$(LINT) run $(PKG)
 
 vet:
-	go vet ./...
+	go vet $(PKG)
 
 race:
-	CGO_ENABLED=1 go test -race ./...
+	CGO_ENABLED=1 go test -race $(PKG)
 
 smoke: build
 	node --test tools/smoke.test.mjs
@@ -62,4 +69,6 @@ smoke: build
 bench:
 	@node tools/build-times.mjs
 
-verify: check vet lint race smoke
+# A local package selection must never narrow the merge checks.
+verify: override PKG := ./...
+verify: check-go web race smoke
