@@ -1107,10 +1107,53 @@ test(
     ]);
     assert.equal(request({ ...query, state: "open" }).total, 0);
     assert.deepEqual(cli(["show", owner, projectId, note.id]).note, note);
+    const history = { ...base, operation: "history", id, throughRevision: 3 };
+    const log = request(history);
+    assert.deepEqual(await post(path, grant.token, history), log);
+    assert.equal(log.kind, "questionHistory");
+    assert.equal(log.nextRevision, 0);
+    assert.deepEqual(
+      log.items.map((item) => item.question),
+      [done.question, edited.question, created.question],
+    );
+    assert.deepEqual(
+      log.items.map((item) => item.actor),
+      ["question-owner", "question-browser", "question-owner"],
+    );
+    assert.deepEqual(
+      log.items.map((item) => item.operation),
+      ["review", "edit", "create"],
+    );
+    for (const item of log.items) {
+      assert.deepEqual(Object.keys(item).sort(), [
+        "actor",
+        "archived",
+        "at",
+        "operation",
+        "question",
+      ]);
+      assert.equal(item.archived, false);
+      assert.ok(Number.isFinite(Date.parse(item.at)));
+    }
+    assert.equal(request({ ...history, id: note.id }, 2).code, "notFound");
+    for (const extra of [
+      { throughRevision: 0 },
+      { throughRevision: 4 },
+      { throughRevision: null },
+      { key: "other" },
+      { projectId: "unrelated" },
+    ]) {
+      assert.equal(request({ ...history, ...extra }, 2).code, "invalidRequest");
+    }
     cli(["revoke", owner]);
+    await post(path, grant.token, history, 403);
     await post(path, grant.token, review, 403);
     await first.stop();
     const next = await start(t, binary, opts, "--records", "--headless");
+    assert.deepEqual(
+      cli(["questions", next.owner], JSON.stringify(history)),
+      log,
+    );
     assert.deepEqual(
       cli(
         ["questions", next.owner],

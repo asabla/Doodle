@@ -16,6 +16,7 @@ import (
 
 // Records is available only for an explicitly enabled project.
 type Records interface {
+	QuestionHistory(context.Context, research.Ref, int64) ([]research.Change, error)
 	Questions(context.Context, string, research.QuestionQuery) (research.QuestionPage, error)
 	Record(context.Context, research.Ref) (research.Record, error)
 	Mutate(context.Context, research.Command, time.Time) (research.Record, error)

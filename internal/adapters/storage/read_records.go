@@ -141,21 +141,8 @@ func (p *Project) Changes(ctx context.Context, project string, after int64, limi
 	result := []research.Change{}
 
 	for rows.Next() {
-		var (
-			change   research.Change
-			stamp    string
-			snapshot []byte
-		)
-		if err := rows.Scan(&change.Sequence, &change.Actor, &change.Operation, &stamp, &snapshot); err != nil {
-			return nil, err
-		}
-
-		change.At, err = time.Parse(time.RFC3339Nano, stamp)
+		change, err := scanChange(rows)
 		if err != nil {
-			return nil, err
-		}
-
-		if err := decodeSnapshot(snapshot, &change.Record); err != nil {
 			return nil, err
 		}
 
@@ -163,6 +150,28 @@ func (p *Project) Changes(ctx context.Context, project string, after int64, limi
 	}
 
 	return result, rows.Err()
+}
+
+func scanChange(row scanner) (research.Change, error) {
+	var (
+		change   research.Change
+		stamp    string
+		snapshot []byte
+	)
+	if err := row.Scan(&change.Sequence, &change.Actor, &change.Operation, &stamp, &snapshot); err != nil {
+		return change, err
+	}
+
+	at, err := time.Parse(time.RFC3339Nano, stamp)
+	if err != nil {
+		return change, err
+	}
+
+	change.At = at
+
+	err = decodeSnapshot(snapshot, &change.Record)
+
+	return change, err
 }
 
 // Notes returns an active page for a snapshot rebuild.
