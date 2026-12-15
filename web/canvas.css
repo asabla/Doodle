@@ -480,3 +480,48 @@
   border-style: dashed;
   border-width: 2px;
 }
+
+#link-access {
+  display: block;
+  margin-bottom: 12px;
+}
+#relationships {
+  margin: 16px 0;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+#relationships p,
+#relationships li {
+  margin: 8px 0;
+  font-size: 13px;
+}
+#relationships ul {
+  padding-left: 16px;
+}
+#link-dialog {
+  overflow-wrap: anywhere;
+}
+#link-dialog form {
+  text-align: left;
+}
+#link-dialog p {
+  margin: 4px 0 16px;
+  color: var(--sub);
+}
+#link-dialog label {
+  display: block;
+  font-weight: 600;
+}
+#predicate {
+  width: 100%;
+  margin: 6px 0 14px;
+  padding: 8px;
+  font-weight: 400;
+}
+#link-dialog form div {
+  text-align: right;
+}
+#save-link {
+  color: var(--paper);
+  background: var(--accent);
+}

@@ -1,3 +1,6 @@
+export class CanvasRejection extends Error {}
+export class CanvasConflict extends CanvasRejection {}
+
 /** @typedef {import("./library.js").Locator} Locator */
 /** @typedef {{id:string,kind:string,x:number,y:number,width:number,height:number,text?:string,parent?:string,locator?:Locator,noteId?:string,shape?:string,points?:Point[]}} Item */
 /** @typedef {{id:string,from:string,to:string,label?:string}} Edge */

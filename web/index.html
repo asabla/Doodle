@@ -59,6 +59,10 @@
           Canvas editing adds write access to all boards. Start with
           <code>--records --search --canvases</code>.
         </p>
+        <label id="link-access"
+          ><input type="checkbox" id="links" /> Include project access to create
+          relationships and read backlinks</label
+        >
         <button type="button" id="editor">Request canvas access</button>
         <p id="message" aria-live="polite"></p>
         <button type="button" hidden id="inspect">Check approval</button>
@@ -290,6 +294,7 @@
           <button id="reverse" type="button">Reverse</button>
           <button id="remove" type="button">Remove</button>
         </div>
+        <div id="relationships" hidden></div>
         <div id="layers" hidden>
           <button type="button" id="to-front">Bring to front</button>
           <button type="button" id="to-back">Send to back</button>
@@ -338,6 +343,32 @@
         ><span id="board-count"></span>
       </footer>
     </main>
+    <dialog id="link-dialog" aria-labelledby="link-title">
+      <h2 id="link-title">New project relationship</h2>
+      <p>
+        These records stay connected if you remove the canvas line. A passage
+        refers to its whole source.
+      </p>
+      <form id="link-form">
+        <strong>From</strong>
+        <p id="link-from"></p>
+        <label
+          >Relationship name<input
+            id="predicate"
+            type="text"
+            required
+            autocomplete="off"
+            placeholder="For example, quotes"
+        /></label>
+        <strong>To</strong>
+        <p id="link-to"></p>
+        <p id="link-state" role="status"></p>
+        <div>
+          <button type="button" id="cancel-link">Cancel</button>
+          <button type="submit" id="save-link">Create relationship</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="board-dialog" aria-labelledby="board-prompt">
       <form id="label-form">
         <h2 id="board-prompt">Canvas title</h2>

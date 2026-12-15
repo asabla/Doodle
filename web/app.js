@@ -34,6 +34,7 @@ if (location.search === "?project") {
 function enableAccess() {
   const section = document.querySelector("#access");
   const request = document.querySelector("#request");
+  const links = document.querySelector("#links");
   const editor = document.querySelector("#editor");
   const library = document.querySelector("#library");
   const notes = document.querySelector("#notes");
@@ -43,6 +44,7 @@ function enableAccess() {
     !(section instanceof HTMLElement) ||
     !(request instanceof HTMLButtonElement) ||
     !(inspect instanceof HTMLButtonElement) ||
+    !(links instanceof HTMLInputElement) ||
     !(editor instanceof HTMLButtonElement) ||
     !(library instanceof HTMLButtonElement) ||
     !(notes instanceof HTMLButtonElement) ||
@@ -51,16 +53,26 @@ function enableAccess() {
     throw new Error("Missing project controls");
   }
 
+  links.checked = false;
   section.hidden = false;
   let token = "";
   let approval = "approve";
   /** @param {boolean} value */
   const busy = (value) => {
-    for (const control of [request, library, notes, editor, inspect]) {
+    for (const control of [request, library, notes, editor, links, inspect]) {
       control.disabled = value;
     }
   };
-  editor.addEventListener("click", () => begin("approve-canvas"));
+  links.addEventListener("change", () => {
+    if (approval === "approve-links" || approval === "approve-canvas") {
+      token = "";
+      inspect.hidden = true;
+      message.textContent = "Request a new code for this access level.";
+    }
+  });
+  editor.addEventListener("click", () =>
+    begin(links.checked ? "approve-links" : "approve-canvas"),
+  );
   request.addEventListener("click", () => begin("approve"));
   notes.addEventListener("click", () => begin("approve-records"));
   library.addEventListener("click", () => begin("approve-library"));
@@ -71,7 +83,7 @@ function enableAccess() {
     inspect.hidden = true;
     message.textContent = "Requesting access…";
     token = "";
-    getCode(command === "approve-canvas")
+    getCode(command)
       .then((pair) => {
         token = pair.token;
         message.textContent = `In a terminal, run doodle ${approval} OWNER_FILE ${pair.code} within one minute. Use the owner file path printed by doodle serve.`;
@@ -93,7 +105,9 @@ function enableAccess() {
         if (approval !== "approve") {
           const { openReader } = await import("./reader.js");
           const canvas =
-            approval === "approve-canvas" ? await import("./canvas.js") : null;
+            approval === "approve-canvas" || approval === "approve-links"
+              ? await import("./canvas.js")
+              : null;
           const search =
             approval === "approve-library" || canvas
               ? await import("./library.js")
@@ -104,8 +118,15 @@ function enableAccess() {
           });
           const selection = search?.enableLibrary(token, project.id, session);
           if (canvas && selection) {
-            canvas.enableCanvas(token, project.id, session, selection);
+            canvas.enableCanvas(
+              token,
+              project.id,
+              session,
+              selection,
+              approval === "approve-links",
+            );
           }
+          links.checked = false;
           token = "";
           inspect.hidden = true;
           message.textContent = "";
@@ -127,9 +148,15 @@ function enableAccess() {
   });
 }
 
-/** @param {boolean} edit */
-async function getCode(edit) {
-  const response = await fetch(edit ? "/api/canvas-session" : "/api/session", {
+/** @param {string} command */
+async function getCode(command) {
+  const path =
+    command === "approve-links"
+      ? "/api/link-session"
+      : command === "approve-canvas"
+        ? "/api/canvas-session"
+        : "/api/session";
+  const response = await fetch(path, {
     method: "POST",
     redirect: "error",
     signal: AbortSignal.timeout(3000),
