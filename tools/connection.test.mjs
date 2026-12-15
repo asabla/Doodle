@@ -12,11 +12,20 @@ test(
       executablePath,
       "Set CHROME_BIN to a local Chrome or Chromium executable.",
     );
+    const started = performance.now();
+    const timeline = [];
+    const mark = (event) => {
+      timeline.push(
+        event + " at " + Math.round(performance.now() - started) + "ms",
+      );
+    };
     let phase = "launch browser";
     let version = "unavailable";
     let requests = 0;
     t.after(() => {
       if (phase !== "complete") {
+        mark("test stopped");
+        t.diagnostic(timeline.join(", "));
         t.diagnostic(
           `Stopped during ${phase}. Chromium ${version}, version requests ${requests}.`,
         );
@@ -25,10 +34,23 @@ test(
 
     const browser = await chromium.launch({ executablePath });
     version = browser.version();
+    mark("browser launched");
+    browser.once("disconnected", () => mark("browser disconnected"));
     t.after(() => browser.close());
 
+    // browser.newPage() also creates a context. Distinguish that step
+    // from waiting for the first page without logging URLs or profiles.
+    phase = "create context";
+    const context = await browser.newContext();
+    mark("context created");
+    context.once("close", () => mark("context closed"));
+    context.once("page", () => mark("page event"));
+
     phase = "create page";
-    const page = await browser.newPage();
+    const page = await context.newPage();
+    mark("page created");
+    page.once("crash", () => mark("page crashed"));
+    phase = "register routes";
     page.setDefaultTimeout(4000);
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));

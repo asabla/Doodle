@@ -18,6 +18,10 @@ The three jobs run in parallel on pull requests, merge groups and pushes to main
 
 Run `make check-ci` to test the triggers, job commands and result handling. Add each new mandatory check to a shared Make target and its regression test in the same change. Keep [online release checks and publishing credentials](../SECURITY.md) separate from pull requests.
 
+## Diagnose a stalled keyboard test
+
+Run `make -j4 verify-web` to include concurrent static checks or `make web-browser` for the browser alone. On failure, read the elapsed times from test start. Browser launch, context creation, the page event, page creation and route registration are separate steps. A zero request count before navigation means the test has not reached the version handshake. Preserve the first failure and the Chromium version. Keep the 20 second deadline.
+
 ## Verify an isolated installation
 
 Run `make installed-browser` with Chromium and the browser test dependencies available to the test runner. The test copies only the unsigned executable into each temporary workspace. The child processes use empty search paths and separate homes. The browser allows requests only to the loopback origin printed by the corresponding server. It uses a fresh context for each visit and the real approval flow. The test checks keyboard refresh, exclusive ownership, clean exit and project identity after restart.
