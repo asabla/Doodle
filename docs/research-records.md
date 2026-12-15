@@ -24,3 +24,17 @@ Retry the exact command. A receipt is scoped to the project, actor, operation an
 Receipts and previous revisions are retained for the lifetime of this format. Archive never erases them. `Changes` takes the last seen sequence, starting at zero. It returns committed snapshots in sequence order. Wall clock times can coincide. The project title revision and individual record revisions are independent.
 
 Run `go test -race -count=1 ./internal/adapters/storage`. The cases cover a lost response, simultaneous edits, a failed event insert, directed backlinks and upgrade from an existing project with revision 17.
+
+## Review a question
+
+Format 9 stores a question's status and optional reason alongside its text. On the first writable open the project creates a backup. Existing questions start open. The upgrade keeps IDs, revisions and previous receipt bytes unchanged. Older builds cannot open the upgraded project. See [recovery](project-storage.md#recovery).
+
+A review uses its own request key and the expected record revision. Deferring or resolving a question leaves its wording unchanged. A new review replaces the current reason. Earlier reasons remain in the revision history.
+
+| Current status | Allowed next status |
+| --- | --- |
+| Open or reopened | Deferred or resolved |
+| Deferred | Reopened or resolved |
+| Resolved | Reopened |
+
+Reopen a resolved question before changing the wording. A copy starts open without inheriting a decision. Archiving and restoring a record preserves its review status.

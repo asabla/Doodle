@@ -10,14 +10,17 @@ import (
 	"github.com/asabla/Doodle/internal/app/research"
 )
 
-const recordColumns = "id,kind,body,COALESCE(from_id,''),COALESCE(to_id,''),revision,archived"
+const (
+	recordColumns = baseColumns + ",question_state,question_reason"
+	baseColumns   = "id,kind,body,COALESCE(from_id,''),COALESCE(to_id,''),revision,archived"
+)
 
 type scanner interface{ Scan(...any) error }
 
 func scanRecord(row scanner, project string) (research.Record, error) {
 	var r research.Record
 
-	err := row.Scan(&r.Ref.ID, &r.Kind, &r.Text, &r.From.ID, &r.To.ID, &r.Revision, &r.Archived)
+	err := row.Scan(&r.Ref.ID, &r.Kind, &r.Text, &r.From.ID, &r.To.ID, &r.Revision, &r.Archived, &r.Progress.State, &r.Progress.Reason)
 	if errors.Is(err, sql.ErrNoRows) {
 		return research.Record{}, research.ErrMissing
 	}
@@ -152,7 +155,7 @@ func (p *Project) Changes(ctx context.Context, project string, after int64, limi
 			return nil, err
 		}
 
-		if err := json.Unmarshal(snapshot, &change.Record); err != nil {
+		if err := decodeSnapshot(snapshot, &change.Record); err != nil {
 			return nil, err
 		}
 
@@ -165,4 +168,18 @@ func (p *Project) Changes(ctx context.Context, project string, after int64, limi
 // Notes returns an active page for a snapshot rebuild.
 func (p *Project) Notes(ctx context.Context, project, after string, limit int) ([]research.Record, error) {
 	return p.ListRecords(ctx, project, RecordFilter{Kind: research.Note, After: after, Limit: limit})
+}
+
+// Older receipts and history have no progress field. Preserve their original
+// bytes and interpret a pre-review question as open when it is read.
+func decodeSnapshot(data []byte, r *research.Record) error {
+	if err := json.Unmarshal(data, r); err != nil {
+		return err
+	}
+
+	if r.Kind == research.Question && r.Progress == (research.Progress{}) {
+		r.Progress.State = "open"
+	}
+
+	return nil
 }

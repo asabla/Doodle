@@ -99,7 +99,7 @@ func receipt(tx *sql.Tx, c research.Command) (research.Record, bool, error) {
 	}
 
 	var r research.Record
-	if err := json.Unmarshal(snapshot, &r); err != nil {
+	if err := decodeSnapshot(snapshot, &r); err != nil {
 		return research.Record{}, false, err
 	}
 
@@ -145,13 +145,13 @@ func candidate(tx *sql.Tx, c research.Command) (research.Record, error) {
 
 func saveRecord(tx *sql.Tx, c research.Command, r research.Record, at time.Time) error {
 	if r.Revision == 1 {
-		_, err := tx.Exec(`INSERT INTO research_records (id,kind,body,from_id,to_id,revision,archived)
-   VALUES (?,?,?,NULLIF(?,''),NULLIF(?,''),1,0)`, r.Ref.ID, r.Kind, r.Text, r.From.ID, r.To.ID)
+		_, err := tx.Exec(`INSERT INTO research_records (id,kind,body,from_id,to_id,revision,archived,question_state,question_reason)
+   VALUES (?,?,?,NULLIF(?,''),NULLIF(?,''),1,0,?,?)`, r.Ref.ID, r.Kind, r.Text, r.From.ID, r.To.ID, r.Progress.State, r.Progress.Reason)
 		if err != nil {
 			return err
 		}
 	} else {
-		_, err := tx.Exec("UPDATE research_records SET body=?, revision=?, archived=? WHERE id=?", r.Text, r.Revision, r.Archived, r.Ref.ID)
+		_, err := tx.Exec("UPDATE research_records SET body=?, revision=?, archived=?,question_state=?,question_reason=? WHERE id=?", r.Text, r.Revision, r.Archived, r.Progress.State, r.Progress.Reason, r.Ref.ID)
 		if err != nil {
 			return err
 		}
