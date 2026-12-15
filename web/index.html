@@ -297,6 +297,7 @@
         <h2 id="detail-title">Canvas</h2>
         <p id="detail"></p>
         <div id="local-actions" hidden>
+          <button type="button" id="find-places" hidden>Find placements</button>
           <button type="button" id="read-beside" hidden>Open beside</button>
           <button type="button" id="fold-section" hidden>Collapse</button>
           <button type="button" id="wrap">Group in section</button>
@@ -355,6 +356,16 @@
         ><span id="board-count"></span>
       </footer>
     </main>
+    <dialog id="places" aria-labelledby="places-title">
+      <h2 id="places-title">Placements</h2>
+      <p id="places-message" role="status"></p>
+      <ul id="places-list"></ul>
+      <div>
+        <button id="places-previous" type="button">Previous canvases</button>
+        <button id="places-next" type="button">Next canvases</button>
+        <button id="places-close" type="button">Close placements</button>
+      </div>
+    </dialog>
     <dialog id="link-dialog" aria-labelledby="link-title">
       <h2 id="link-title">New project relationship</h2>
       <p>

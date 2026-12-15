@@ -4,6 +4,7 @@ import {
   labelPositions,
   describeEnds,
 } from "./connections.js";
+import { PlacementFinder, destinationItem } from "./places.js";
 import { CanvasReader } from "./canvas-reader.js";
 import { Relationships } from "./relationships.js";
 import { Sketch, renderInk } from "./ink.js";
@@ -177,6 +178,12 @@ class Studio {
     );
     this.token = token;
     this.project = project;
+    this.places = new PlacementFinder(
+      session.signal,
+      (body, signal) => this.call(body, signal),
+      (destination) =>
+        this.run(async () => this.open(destination.board, destination)),
+    );
     this.reader = new CanvasReader(project, (path, body, signal) =>
       this.post(path, body, signal),
     );
@@ -243,6 +250,12 @@ class Studio {
   actions(options) {
     /** @type {Record<string,()=>void>} */
     const controls = {
+      "find-places": () => {
+        const item = this.item();
+        if (item && this.current && !this.blocked()) {
+          this.places.show(item, this.current.id);
+        }
+      },
       "read-beside": () => {
         const item = this.item();
         if (item && !this.blocked()) {
@@ -428,13 +441,17 @@ class Studio {
     return record(await response.json());
   }
 
-  /** @param {object} fields */
-  async call(fields) {
-    const data = await this.post("/canvas", {
-      version: 1,
-      projectId: this.project,
-      ...fields,
-    });
+  /** @param {object} fields @param {AbortSignal} [signal] */
+  async call(fields, signal) {
+    const data = await this.post(
+      "/canvas",
+      {
+        version: 1,
+        projectId: this.project,
+        ...fields,
+      },
+      signal,
+    );
     if (data.kind === "error") {
       if (data.code === "conflict") {
         throw new CanvasConflict(
@@ -527,24 +544,58 @@ class Studio {
     }
   }
 
+  /** @param {string} id @param {import("./places.js").Destination} [destination] */
+  async open(id, destination) {
+    const { board, key } = await this.readCanvas(id);
+    if (this.session.signal.aborted) {
+      return;
+    }
+    const target = destination && destinationItem(board, destination);
+    const same = destination && this.current?.id === id;
+    if (
+      destination &&
+      (!target || (same && this.current?.revision !== board.revision))
+    ) {
+      status("The destination changed. Reload and find placements again.");
+      return;
+    }
+    if (!same) {
+      this.activate(board, key);
+    }
+    if (target) {
+      this.centerPlacement(board.data, target);
+    }
+    this.paint();
+    this.fetchPreviews();
+    this.saved();
+    if (target) {
+      this.node(target.id)?.focus({ preventScroll: true });
+    }
+  }
+
   /** @param {string} id */
-  async open(id) {
+  async readCanvas(id) {
     const [data, key] = await Promise.all([
       this.call({ operation: "load", id, revision: 0 }),
       this.viewAddress(id),
     ]);
-    if (this.session.signal.aborted) {
-      return;
-    }
     if (data.id !== id || data.kind !== "canvas") {
       throw new Error("Wrong canvas");
     }
-    this.reader.close();
-    this.current = {
+    const board = {
       id,
       data: readBoard(data.document, this.project),
       revision: integer(data.revision),
     };
+    return { board, key };
+  }
+
+  /** @param {Snapshot} board @param {string} key */
+  activate(board, key) {
+    const { id } = board;
+    this.reader.close();
+    this.current = board;
+    this.updateMenu(board);
     this.selected = this.connecting = "";
     this.past = [];
     this.future = [];
@@ -559,9 +610,30 @@ class Studio {
     this.folds.set(id, this.folded);
     this.startView(id, key);
     this.previews.clear();
-    this.paint();
-    this.fetchPreviews();
-    this.saved();
+  }
+
+  /** @param {Board} board @param {Item} item */
+  centerPlacement(board, item) {
+    this.expandParents(board, [item.id]);
+    this.selected = item.id;
+    this.camera = fit(
+      { title: board.title, items: [item], edges: [] },
+      this.surface.clientWidth,
+      this.surface.clientHeight,
+      [],
+    );
+  }
+
+  /** @param {Snapshot} next */
+  updateMenu(next) {
+    const menu = select("board-list");
+    const option = Array.from(menu.options).find((o) => o.value === next.id);
+    if (option) {
+      option.text = next.data.title;
+    } else {
+      menu.add(new Option(next.data.title, next.id));
+    }
+    menu.value = next.id;
   }
 
   saved() {
@@ -649,14 +721,7 @@ class Studio {
         this.startView(next.id, viewKey);
         this.selected = "";
       }
-      const menu = select("board-list");
-      const option = Array.from(menu.options).find((o) => o.value === next.id);
-      if (option) {
-        option.text = next.data.title;
-      } else {
-        menu.add(new Option(next.data.title, next.id));
-      }
-      menu.value = next.id;
+      this.updateMenu(next);
       const retained = new Set(next.data.items.map((i) => i.id));
       this.reader.retain(retained);
       for (const id of this.previews.keys()) {
@@ -839,18 +904,22 @@ class Studio {
     if (!edge || !this.current || this.blocked()) {
       return;
     }
-    const source = this.current.data.items;
-    const parents = new Map(source.map((i) => [i.id, i.parent]));
-    for (const id of [edge.from, edge.to]) {
+    this.expandParents(this.current.data, [edge.from, edge.to]);
+    this.refreshView();
+    this.fit();
+    this.node(edge.id)?.focus({ preventScroll: true });
+  }
+
+  /** @param {Board} board @param {string[]} ids */
+  expandParents(board, ids) {
+    const parents = new Map(board.items.map((i) => [i.id, i.parent]));
+    for (const id of ids) {
       let parent = parents.get(id);
       for (let remaining = parents.size; parent && remaining > 0; remaining--) {
         this.folded.delete(parent);
         parent = parents.get(parent);
       }
     }
-    this.refreshView();
-    this.fit();
-    this.node(edge.id)?.focus({ preventScroll: true });
   }
 
   refreshView() {
@@ -1420,7 +1489,9 @@ class Studio {
     const many = this.selection.size > 1;
     element("target").replaceChildren();
     this.describe(i, edge, many);
-    button("read-beside").hidden = !(i?.locator || i?.noteId);
+    button("find-places").hidden = button("read-beside").hidden = !(
+      i?.locator || i?.noteId
+    );
     button("remove").textContent = edge ? "Remove line" : "Remove";
     this.links.show(
       this.current,

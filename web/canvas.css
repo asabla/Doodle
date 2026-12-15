@@ -580,3 +580,51 @@
     height: 45vh;
   }
 }
+
+#places {
+  width: min(600px, 95vw);
+}
+#places-message {
+  color: var(--sub);
+}
+#places-list {
+  margin: 16px 0;
+  padding: 0;
+  max-height: 50vh;
+  overflow: auto;
+  list-style: none;
+}
+#places-list li {
+  border-top: 1px solid var(--line);
+  padding: 12px 4px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  overflow-wrap: anywhere;
+}
+#places-list select {
+  max-width: 100%;
+  color: var(--ink);
+  background: var(--paper);
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+#places-list small {
+  color: var(--sub);
+}
+#places-list button {
+  grid-column: 2;
+  grid-row: 1/4;
+  align-self: center;
+  color: var(--paper);
+  background: var(--accent);
+}
+#places > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#places-close {
+  margin-left: auto;
+}
