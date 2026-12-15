@@ -60,7 +60,7 @@ func serveProject(ctx context.Context, listener net.Listener, version string, ou
 		return err
 	}
 
-	session := &access{project: project, now: time.Now, api: newRecords(project)}
+	session := &access{uploads: make(chan struct{}, max(1, project.Workers)), project: project, now: time.Now, api: newRecords(project)}
 
 	err = servePair(ctx, listener, private, owner, session, version, out)
 

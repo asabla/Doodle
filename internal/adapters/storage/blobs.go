@@ -112,6 +112,10 @@ func digest(ctx context.Context, dst io.Writer, src io.Reader, size int64) (stri
 }
 
 func install(ctx context.Context, root *os.Root, src io.Reader, size int64) (string, error) {
+	return installExpected(ctx, root, src, size, "")
+}
+
+func installExpected(ctx context.Context, root *os.Root, src io.Reader, size int64, expected string) (string, error) {
 	if err := prepareFiles(root); err != nil {
 		return "", err
 	}
@@ -136,6 +140,10 @@ func install(ctx context.Context, root *os.Root, src io.Reader, size int64) (str
 
 	if err := ctx.Err(); err != nil {
 		return "", err
+	}
+
+	if expected != "" && hash != expected {
+		return "", ErrCorrupt
 	}
 
 	// A link publishes the complete file without replacing an earlier delivery.

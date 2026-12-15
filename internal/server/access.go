@@ -10,15 +10,17 @@ import (
 
 // Project is the startup snapshot. Never include a path or a settings file here.
 type Project struct {
-	Records    Records `json:"-"`
-	ID         string  `json:"id"`
-	Title      string  `json:"title"`
-	Revision   int64   `json:"revision"`
-	Format     int     `json:"format"`
-	Offline    bool    `json:"offline"`
-	Restricted bool    `json:"restricted"`
-	Workers    int     `json:"workers"`
-	Headless   bool    `json:"headless"`
+	Imports    Importer `json:"-"`
+	InputLimit int64    `json:"-"`
+	Records    Records  `json:"-"`
+	ID         string   `json:"id"`
+	Title      string   `json:"title"`
+	Revision   int64    `json:"revision"`
+	Format     int      `json:"format"`
+	Offline    bool     `json:"offline"`
+	Restricted bool     `json:"restricted"`
+	Workers    int      `json:"workers"`
+	Headless   bool     `json:"headless"`
 }
 
 type grant struct {
@@ -28,6 +30,7 @@ type grant struct {
 
 // A pending request can replace another request but cannot displace an approved tab.
 type access struct {
+	uploads         chan struct{}
 	api             recordsAPI
 	allowRecords    bool
 	project         Project
