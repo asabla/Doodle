@@ -40,6 +40,7 @@ type MatchLocation struct {
 
 type Hit struct {
 	MatchLocation
+	Origin  string `json:"origin,omitempty"`
 	Start   int    `json:"startByte"`
 	End     int    `json:"endByte"`
 	Count   int    `json:"count"`

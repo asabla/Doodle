@@ -34,6 +34,7 @@ if (location.search === "?project") {
 function enableAccess() {
   const section = document.querySelector("#access");
   const request = document.querySelector("#request");
+  const library = document.querySelector("#library");
   const notes = document.querySelector("#notes");
   const inspect = document.querySelector("#inspect");
   const message = document.querySelector("#message");
@@ -41,6 +42,7 @@ function enableAccess() {
     !(section instanceof HTMLElement) ||
     !(request instanceof HTMLButtonElement) ||
     !(inspect instanceof HTMLButtonElement) ||
+    !(library instanceof HTMLButtonElement) ||
     !(notes instanceof HTMLButtonElement) ||
     !message
   ) {
@@ -49,13 +51,14 @@ function enableAccess() {
 
   section.hidden = false;
   let token = "";
-  let reader = false;
-  request.addEventListener("click", () => begin(false));
-  notes.addEventListener("click", () => begin(true));
-  /** @param {boolean} withNotes */
-  const begin = (withNotes) => {
-    reader = withNotes;
-    notes.disabled = true;
+  let approval = "approve";
+  request.addEventListener("click", () => begin("approve"));
+  notes.addEventListener("click", () => begin("approve-records"));
+  library.addEventListener("click", () => begin("approve-library"));
+  /** @param {string} command */
+  const begin = (command) => {
+    approval = command;
+    library.disabled = notes.disabled = true;
     request.disabled = true;
     inspect.hidden = true;
     message.textContent = "Requesting access…";
@@ -63,7 +66,7 @@ function enableAccess() {
     getCode()
       .then((pair) => {
         token = pair.token;
-        message.textContent = `In a terminal, run doodle ${reader ? "approve-records" : "approve"} OWNER_FILE ${pair.code} within one minute. Use the owner file path printed by doodle serve.`;
+        message.textContent = `In a terminal, run doodle ${approval} OWNER_FILE ${pair.code} within one minute. Use the owner file path printed by doodle serve.`;
         inspect.textContent = "Check approval";
         inspect.hidden = false;
       })
@@ -72,19 +75,28 @@ function enableAccess() {
           "Cannot request access. Check the server address.";
       })
       .finally(() => {
-        request.disabled = notes.disabled = false;
+        request.disabled = library.disabled = notes.disabled = false;
       });
   };
   inspect.addEventListener("click", () => {
-    inspect.disabled = request.disabled = notes.disabled = true;
+    inspect.disabled =
+      request.disabled =
+      library.disabled =
+      notes.disabled =
+        true;
     readProject(token)
       .then(async (project) => {
-        if (reader) {
+        if (approval !== "approve") {
           const { openReader } = await import("./reader.js");
-          openReader(token, project, (reason) => {
+          const search =
+            approval === "approve-library"
+              ? await import("./library.js")
+              : null;
+          const session = openReader(token, project, (reason) => {
             message.textContent = reason;
-            notes.focus();
+            (search ? library : notes).focus();
           });
+          search?.enableLibrary(token, project.id, session);
           token = "";
           inspect.hidden = true;
           message.textContent = "";
@@ -101,7 +113,11 @@ function enableAccess() {
         inspect.hidden = true;
       })
       .finally(() => {
-        inspect.disabled = request.disabled = notes.disabled = false;
+        inspect.disabled =
+          request.disabled =
+          library.disabled =
+          notes.disabled =
+            false;
       });
   });
 }

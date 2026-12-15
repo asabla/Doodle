@@ -26,6 +26,8 @@
       <strong>Doodle</strong><span class="slash">/</span>
       <span id="project">Local server</span>
       <div id="actions" hidden>
+        <button type="button" id="explore" hidden>Search project</button>
+        <button type="button" id="back" hidden>Back to notes</button>
         <button type="button" id="commands">
           Commands <kbd>⌘ / Ctrl K</kbd>
         </button>
@@ -45,12 +47,18 @@
         </p>
         <button type="button" id="request">Request code</button>
         <button type="button" id="notes">Request note access</button>
+        <p>
+          Library access includes notes, project search and full original text,
+          including earlier versions. Start with
+          <code>--records --search</code>.
+        </p>
+        <button type="button" id="library">Request library access</button>
         <p id="message" aria-live="polite"></p>
         <button type="button" hidden id="inspect">Check approval</button>
       </section>
     </main>
-    <main id="desk" hidden aria-label="Note reader">
-      <aside aria-label="Note explorer">
+    <main id="desk" hidden aria-label="Project reader">
+      <aside id="explorer" aria-label="Note explorer">
         <div class="bar">
           <h1>Notes</h1>
           <span id="count"></span>
@@ -83,6 +91,45 @@
         ></div>
         <button type="button" id="more" hidden>Load more notes</button>
       </aside>
+      <aside id="search-panel" aria-label="Project search" hidden>
+        <div class="bar"><h1>Project search</h1></div>
+        <form id="query" autocomplete="off">
+          <div class="query-line">
+            <input
+              id="phrase"
+              type="search"
+              required
+              aria-label="Exact phrase"
+              placeholder="Exact phrase"
+            />
+            <button type="submit">Search</button>
+          </div>
+          <div class="query-line">
+            <select id="kind" aria-label="Search in">
+              <option value="">All material</option>
+              <option value="source">Sources</option>
+              <option value="note">Notes</option>
+              <option value="question">Questions</option>
+            </select>
+            <label
+              ><input id="history" type="checkbox" /> Earlier versions</label
+            >
+          </div>
+        </form>
+        <div id="results">
+          <p id="summary" aria-live="polite"></p>
+          <details id="gaps" hidden>
+            <summary id="gap-label"></summary>
+            <ul id="exclusions"></ul>
+          </details>
+          <div id="hits" role="group" aria-label="Search results"></div>
+        </div>
+        <div class="bar" id="pages" hidden>
+          <button type="button" id="previous-page">Previous</button>
+          <span id="range"></span>
+          <button type="button" id="next-page">Next</button>
+        </div>
+      </aside>
       <div
         id="divider"
         aria-controls="list"
@@ -113,9 +160,46 @@
             aria-label="Selected text"
           ></article>
         </section>
+        <section id="inspection" aria-label="Search reader" hidden>
+          <div class="bar">
+            <strong id="material" aria-live="polite">Preview</strong>
+            <div id="occurrences" hidden>
+              <button
+                type="button"
+                id="earlier"
+                aria-label="Previous occurrence"
+              >
+                Previous
+              </button>
+              <span id="position" aria-live="polite"></span>
+              <button type="button" id="later" aria-label="Next occurrence">
+                Next
+              </button>
+            </div>
+          </div>
+          <article
+            id="original"
+            tabindex="0"
+            aria-label="Search preview"
+          ></article>
+          <div id="citation" hidden>
+            <span id="bytes"></span>
+            <button type="button" id="copy">Copy reference</button>
+            <input
+              type="text"
+              id="reference"
+              autocomplete="off"
+              readonly
+              hidden
+              aria-label="Reference JSON"
+            />
+            <span id="copied" aria-live="polite"></span>
+          </div>
+        </section>
       </div>
       <footer>
-        <span id="notice" aria-live="polite"></span
+        <span id="coverage" hidden></span
+        ><span id="notice" aria-live="polite"></span
         ><span>Read only · Local project</span>
       </footer>
     </main>

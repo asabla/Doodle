@@ -1,6 +1,6 @@
 /** @typedef {{id:string,text:string,revision:number}} Note */
 /** @param {string} id */
-function element(id) {
+export function element(id) {
   const node = document.getElementById(id);
   if (!node) {
     throw new Error("Missing reader control");
@@ -9,7 +9,7 @@ function element(id) {
 }
 
 /** @param {string} id */
-function input(id) {
+export function input(id) {
   const field = element(id);
   if (!(field instanceof HTMLInputElement)) {
     throw new Error("Missing input");
@@ -47,6 +47,7 @@ export function openReader(token, project, onClose) {
   reader.bind();
   reader.load(true);
   input("filter").focus();
+  return { signal: reader.events.signal, close: reader.close.bind(reader) };
 }
 
 const rowHeight = 68;
@@ -363,7 +364,7 @@ class Reader {
     element("fixed").hidden = true;
     renderNote("fixed", undefined);
     element("pin").hidden = !this.active;
-    this.list.focus();
+    (element("explorer").hidden ? input("phrase") : this.list).focus();
   }
 }
 
@@ -549,6 +550,10 @@ function populate(dialog, query) {
   const choices = element("options");
   choices.replaceChildren();
   for (const [id, title] of new Map([
+    ["explore", "Search project"],
+    ["back", "Back to notes"],
+    ["phrase", "Focus exact phrase"],
+    ["copy", "Copy reference"],
     ["filter", "Filter loaded notes"],
     ["list", "Focus note list"],
     ["pin", "Pin for comparison"],

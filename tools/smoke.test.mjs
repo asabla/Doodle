@@ -47,7 +47,14 @@ test(
     const second = await start(t, binary, right);
     assert.notEqual(first.url, second.url);
 
-    for (const path of ["", "app.js", "reader.js", "status.js", "style.css"]) {
+    for (const path of [
+      "",
+      "app.js",
+      "reader.js",
+      "library.js",
+      "status.js",
+      "style.css",
+    ]) {
       const response = await fetch(first.url + path, { signal: t.signal });
       assert.equal(response.status, 200, path);
       assert.ok((await response.text()).length > 0);

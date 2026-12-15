@@ -1,0 +1,571 @@
+import { element, input } from "./reader.js";
+
+/** @typedef {{projectId:string,version:number,id:string,versionId:string,sha256:string,startByte:number,endByte:number}} Locator */
+/** @typedef {{signal:AbortSignal,close:(reason:string)=>void}} Session */
+/** @typedef {{id:string,label:string,excerpt:string,locator:Locator|null,count:number}} Hit */
+
+const encoder = new TextEncoder();
+const pageSize = 20;
+
+/** @param {unknown} value @returns {Record<string,unknown>} */
+function object(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("Invalid object");
+  }
+  return /** @type {Record<string,unknown>} */ (value);
+}
+
+/** @param {unknown} value */
+function string(value) {
+  if (typeof value !== "string") {
+    throw new Error("Invalid text");
+  }
+  return value;
+}
+
+/** @param {unknown} value */
+function number(value) {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
+    throw new Error("Invalid count");
+  }
+  return value;
+}
+
+/** @param {unknown} value @param {number} limit @returns {unknown[]} */
+function array(value, limit) {
+  if (!Array.isArray(value) || value.length > limit) {
+    throw new Error("Invalid page");
+  }
+  return value;
+}
+
+/** @param {unknown} value @param {string} projectId @returns {Hit} */
+function parseHit(value, projectId) {
+  const item = object(value);
+  const id = string(item.id);
+  const kind = string(item.kind);
+  const count = number(item.count);
+  const excerpt = string(item.excerpt);
+  if (!["note", "question", "source"].includes(kind) || !count || !id) {
+    throw new Error("Invalid result");
+  }
+  if (item.versionId === undefined) {
+    const label =
+      kind === "source"
+        ? "Source metadata"
+        : kind === "note"
+          ? "Note"
+          : "Question";
+    return { id, label, excerpt, count, locator: null };
+  }
+  const locator = {
+    version: 1,
+    projectId,
+    id,
+    versionId: string(item.versionId),
+    sha256: string(item.sha256),
+    startByte: number(item.startByte),
+    endByte: number(item.endByte),
+  };
+  if (
+    kind !== "source" ||
+    !locator.versionId ||
+    !/^[a-f0-9]{64}$/.test(locator.sha256)
+  ) {
+    throw new Error("Invalid source");
+  }
+  return {
+    id,
+    label: string(item.origin ?? "Original"),
+    excerpt,
+    count,
+    locator,
+  };
+}
+
+/** @param {unknown} data @param {string} project */
+function parsePage(data, project) {
+  const page = object(data);
+  if (page.version !== 1 || page.projectId !== project) {
+    throw new Error("Wrong project");
+  }
+  const hits = array(page.matches, pageSize).map((item) =>
+    parseHit(item, project),
+  );
+  const gaps = array(page.gaps, 100).map((item) => {
+    const gap = object(item);
+    return (
+      string(gap.reason) +
+      " · " +
+      string(gap.id) +
+      (gap.versionId ? " / " + string(gap.versionId) : "")
+    );
+  });
+  return {
+    hits,
+    gaps,
+    total: number(page.total),
+    indexed: number(page.indexed),
+    incomplete: number(page.incomplete),
+    next: string(page.next ?? ""),
+  };
+}
+
+/** @param {unknown} value @param {Locator} locator @param {string} phrase @param {number} count */
+async function verify(value, locator, phrase, count) {
+  const data = object(value);
+  const actual = object(data.locator);
+  if (Object.entries(locator).some(([k, v]) => actual[k] !== v)) {
+    throw new Error("Wrong locator");
+  }
+  const before = string(data.before);
+  const quote = string(data.quote);
+  const text = before + quote + string(data.after);
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(text));
+  const hex = Array.from(new Uint8Array(digest), (n) =>
+    n.toString(16).padStart(2, "0"),
+  ).join("");
+  if (
+    hex !== locator.sha256 ||
+    quote !== phrase ||
+    encoder.encode(before).length !== locator.startByte ||
+    locator.startByte + encoder.encode(quote).length !== locator.endByte
+  ) {
+    throw new Error("Changed content");
+  }
+  const positions = [];
+  for (
+    let at = text.indexOf(phrase);
+    at >= 0;
+    at = text.indexOf(phrase, at + phrase.length)
+  ) {
+    positions.push(at);
+  }
+  if (positions.length !== count || positions[0] !== before.length) {
+    throw new Error("Changed matches");
+  }
+  const info =
+    "Captured " +
+    string(data.capturedAt)
+      .replace(/\.\d+Z$/, "Z")
+      .replace("T", " ")
+      .replace("Z", " UTC") +
+    " · " +
+    string(data.parser) +
+    " v" +
+    string(data.parserVersion);
+  return {
+    locator,
+    positions,
+    phrase,
+    text,
+    info,
+    origin: string(data.origin),
+  };
+}
+
+/** @param {string} id */
+function button(id) {
+  const control = element(id);
+  if (!(control instanceof HTMLButtonElement)) {
+    throw new Error("Missing button");
+  }
+  return control;
+}
+
+/** @param {boolean} searching */
+function switchView(searching) {
+  for (const id of ["explorer", "current", "explore", "refresh", "notice"]) {
+    element(id).hidden = searching;
+  }
+  for (const id of ["search-panel", "inspection", "back", "coverage"]) {
+    element(id).hidden = !searching;
+  }
+  element("divider").setAttribute(
+    "aria-controls",
+    searching ? "results" : "list",
+  );
+}
+
+/** @param {string} token @param {string} project @param {Session} session */
+export function enableLibrary(token, project, session) {
+  const library = new Library(token, project, session);
+  library.bind();
+}
+
+class Library {
+  /** @type {AbortController|undefined} */ pending;
+  /** @type {Awaited<ReturnType<typeof verify>>|undefined} */ source;
+  cursors = [""];
+  index = 0;
+  position = 0;
+  reference = "";
+  /** @param {string} token @param {string} project @param {Session} session */
+  constructor(token, project, session) {
+    this.token = token;
+    this.project = project;
+    this.session = session;
+  }
+
+  bind() {
+    const { signal } = this.session;
+    const options = { signal };
+    const form = element("query");
+    if (!(form instanceof HTMLFormElement)) {
+      throw new Error("Missing form");
+    }
+    form.reset();
+    element("explore").hidden = false;
+    this.reset();
+    element("explore").addEventListener(
+      "click",
+      () => {
+        switchView(true);
+        input("phrase").focus();
+      },
+      options,
+    );
+    element("back").addEventListener(
+      "click",
+      () => {
+        switchView(false);
+        element("list").focus();
+      },
+      options,
+    );
+    form.addEventListener("input", () => this.reset(), options);
+    form.addEventListener(
+      "submit",
+      (event) => {
+        event.preventDefault();
+        this.reset();
+        this.search(0);
+      },
+      options,
+    );
+    button("next-page").addEventListener(
+      "click",
+      () => this.search(this.index + 1),
+      options,
+    );
+    button("previous-page").addEventListener(
+      "click",
+      () => this.search(this.index - 1),
+      options,
+    );
+    button("earlier").addEventListener(
+      "click",
+      () => this.show(this.position - 1),
+      options,
+    );
+    button("later").addEventListener(
+      "click",
+      () => this.show(this.position + 1),
+      options,
+    );
+    button("copy").addEventListener("click", () => this.copy(), options);
+    signal.addEventListener("abort", () => {
+      this.token = "";
+      this.reset();
+      form.reset();
+      switchView(false);
+      element("explore").hidden = true;
+      element("original").replaceChildren();
+      element("summary").textContent = "";
+    });
+  }
+
+  reset() {
+    this.pending?.abort();
+    this.cursors = [""];
+    this.index = 0;
+    element("results").scrollTop = 0;
+    element("summary").textContent = "Search uses exact, case-sensitive text.";
+    element("coverage").textContent = "Project search";
+    element("hits").replaceChildren();
+    element("pages").hidden = true;
+    element("range").textContent = "";
+    element("gaps").hidden = true;
+    element("gaps").removeAttribute("open");
+    element("gap-label").textContent = "";
+    element("exclusions").replaceChildren();
+    this.clear(
+      "Choose an original to inspect its text. Pin a note before searching to compare it here.",
+    );
+  }
+
+  /** @param {string} message */
+  clear(message) {
+    this.source = undefined;
+    this.reference = "";
+    element("material").textContent = "Preview";
+    element("original").textContent = message;
+    element("original").scrollTop = 0;
+    element("citation").hidden = element("occurrences").hidden = true;
+    for (const id of ["bytes", "position", "copied"]) {
+      element(id).textContent = "";
+    }
+    input("reference").value = "";
+    input("reference").hidden = true;
+  }
+
+  /** @param {string} route @param {object} body @param {AbortSignal} signal @returns {Promise<unknown>} */
+  async request(route, body, signal) {
+    const response = await fetch("/api/v1/" + route, {
+      method: "POST",
+      redirect: "error",
+      headers: {
+        Authorization: "Bearer " + this.token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.any([
+        signal,
+        this.session.signal,
+        AbortSignal.timeout(9000),
+      ]),
+    });
+    if (response.status === 403 || response.status === 401) {
+      this.session.close(
+        "Library access ended. Request a new code and use approve-library.",
+      );
+    }
+    if (response.status === 409) {
+      throw new Error("stale");
+    }
+    if (!response.ok) {
+      throw new Error("Unavailable");
+    }
+    return response.json();
+  }
+
+  /** @param {number} index */
+  search(index) {
+    const kind = element("kind");
+    const phrase = input("phrase").value;
+    const cursor = this.cursors[index];
+    if (!(kind instanceof HTMLSelectElement) || cursor === undefined) {
+      return;
+    }
+    const summary = element("summary");
+    if (!phrase.trim() || encoder.encode(phrase).length > 1024) {
+      summary.textContent = "Enter a phrase of up to 1,024 UTF-8 bytes.";
+      return;
+    }
+    this.pending?.abort();
+    this.pending = new AbortController();
+    const { signal } = this.pending;
+    this.clear("Searching…");
+    summary.textContent = "Searching…";
+    element("hits").replaceChildren();
+    element("gaps").hidden = element("pages").hidden = true;
+    element("coverage").textContent = "Searching…";
+    const body = {
+      projectId: this.project,
+      kind: kind.value,
+      phrase,
+      history: input("history").checked,
+      cursor,
+      limit: pageSize,
+      rebuild: false,
+    };
+    this.request("search", body, signal)
+      .then((data) => {
+        if (!signal.aborted) {
+          this.render(parsePage(data, this.project), index, phrase);
+        }
+      })
+      .catch((error) => {
+        if (signal.aborted) {
+          return;
+        }
+        this.reset();
+        summary.textContent =
+          error instanceof Error && error.message === "stale"
+            ? "Project changed. Search again from the first page."
+            : "Search unavailable. Try again.";
+      });
+  }
+
+  /** @param {ReturnType<typeof parsePage>} page @param {number} index @param {string} phrase */
+  render(page, index, phrase) {
+    const paging = this.index !== index;
+    this.index = index;
+    this.cursors.length = index + 1;
+    if (page.next) {
+      this.cursors.push(page.next);
+    }
+    const first = index * pageSize;
+    element("summary").textContent =
+      page.total +
+      (page.total === 1 ? " matching document" : " matching documents");
+    element("coverage").textContent =
+      page.indexed + " indexed · " + page.incomplete + " excluded";
+    element("gaps").hidden = !page.incomplete;
+    element("gap-label").textContent =
+      page.incomplete + " excluded · " + page.gaps.length + " listed";
+    element("exclusions").replaceChildren(
+      ...page.gaps.map((reason) => {
+        const li = document.createElement("li");
+        li.textContent = reason;
+        return li;
+      }),
+    );
+    element("pages").hidden = !index && !page.next;
+    button("previous-page").disabled = !index;
+    button("next-page").disabled = !page.next;
+    element("range").textContent = first + 1 + "–" + (first + page.hits.length);
+    this.clear(
+      page.hits.length
+        ? "Select a result to inspect it."
+        : "No matches in the indexed material.",
+    );
+    const hits = element("hits");
+    for (const hit of page.hits) {
+      const row = document.createElement("button");
+      const name = document.createElement("strong");
+      const excerpt = document.createElement("span");
+      name.textContent =
+        hit.label +
+        " · " +
+        hit.count +
+        (hit.count === 1 ? " match" : " matches");
+      highlight(excerpt, hit.excerpt, phrase);
+      if (hit.locator && hit.locator.startByte > 64) {
+        excerpt.prepend("…");
+      }
+      row.type = "button";
+      row.append(name, excerpt);
+      row.addEventListener("click", () => {
+        hits.querySelector("[aria-current]")?.removeAttribute("aria-current");
+        row.setAttribute("aria-current", "true");
+        this.open(hit, phrase);
+      });
+      hits.append(row);
+    }
+    element("results").scrollTop = 0;
+    if (paging && !element("search-panel").hidden) {
+      hits.querySelector("button")?.focus();
+    }
+  }
+
+  /** @param {Hit} hit @param {string} phrase */
+  open(hit, phrase) {
+    this.pending?.abort();
+    this.clear("Verifying original…");
+    const locator = hit.locator;
+    if (!locator) {
+      element("material").textContent = hit.label + " excerpt";
+      const id = document.createElement("small");
+      id.textContent = hit.id;
+      const text = document.createElement("p");
+      highlight(text, hit.excerpt, phrase);
+      element("original").replaceChildren(id, text);
+      return;
+    }
+    this.pending = new AbortController();
+    const { signal } = this.pending;
+    this.request("passage", locator, signal)
+      .then((data) => verify(data, locator, phrase, hit.count))
+      .then((source) => {
+        if (!signal.aborted) {
+          this.source = source;
+          this.show(0);
+        }
+      })
+      .catch(() => {
+        if (!signal.aborted) {
+          this.clear(
+            "Cannot verify this original. Check the source version and search again.",
+          );
+        }
+      });
+  }
+
+  /** @param {number} position */
+  show(position) {
+    const source = this.source;
+    const at = source?.positions[position];
+    if (!source || at === undefined) {
+      return;
+    }
+    this.position = position;
+    const before = source.text.slice(0, at);
+    const startByte = encoder.encode(before).length;
+    const endByte = startByte + encoder.encode(source.phrase).length;
+    this.reference = JSON.stringify({ ...source.locator, startByte, endByte });
+    input("reference").hidden = true;
+    input("reference").value = "";
+    element("copied").textContent = "";
+    element("bytes").textContent = "Bytes " + startByte + "–" + (endByte - 1);
+    element("position").textContent =
+      position + 1 + " of " + source.positions.length;
+    element("material").textContent = "Original";
+    element("citation").hidden = false;
+    element("occurrences").hidden = source.positions.length < 2;
+    const active = document.activeElement;
+    button("earlier").disabled = position === 0;
+    button("later").disabled = position === source.positions.length - 1;
+    if (active instanceof HTMLButtonElement && active.disabled) {
+      button(position === 0 ? "later" : "earlier").focus();
+    }
+    const article = element("original");
+    const heading = document.createElement("h2");
+    heading.textContent = source.origin;
+    const metadata = document.createElement("small");
+    metadata.textContent =
+      source.info + "\nVersion " + source.locator.versionId;
+    const passage = document.createElement("p");
+    const mark = document.createElement("mark");
+    mark.textContent = source.phrase;
+    passage.append(before, mark, source.text.slice(at + source.phrase.length));
+    article.replaceChildren(metadata, heading, passage);
+    article.scrollTop = 0;
+    const scroll =
+      mark.getBoundingClientRect().top - article.getBoundingClientRect().top;
+    if (scroll > article.clientHeight - 42) {
+      article.scrollTop = scroll - article.clientHeight / 3;
+    }
+  }
+
+  copy() {
+    const reference = this.reference;
+    if (!reference) {
+      return;
+    }
+    const showReference = () => {
+      if (reference !== this.reference) {
+        return;
+      }
+      const field = input("reference");
+      field.hidden = false;
+      field.value = reference;
+      field.select();
+      element("copied").textContent = "Copy the selected JSON.";
+    };
+    if (!navigator.clipboard) {
+      showReference();
+      return;
+    }
+    navigator.clipboard
+      .writeText(reference)
+      .then(() => {
+        if (reference === this.reference) {
+          element("copied").textContent = "Copied";
+        }
+      })
+      .catch(showReference);
+  }
+}
+
+/** @param {HTMLElement} node @param {string} excerpt @param {string} phrase */
+function highlight(node, excerpt, phrase) {
+  const at = excerpt.indexOf(phrase);
+  if (at < 0) {
+    node.textContent = excerpt;
+    return;
+  }
+  const mark = document.createElement("mark");
+  mark.textContent = phrase;
+  node.append(excerpt.slice(0, at), mark, excerpt.slice(at + phrase.length));
+}

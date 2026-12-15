@@ -41,3 +41,5 @@ All seven fields are required. The byte range starts at zero and excludes the en
 The reply includes the locator, display origin, capture time, reader name and version. Concatenate before, quote and after to recover the full original text, including line endings. Protect this output as you would the original. This operation does not save a citation. To repeat the request after restart, use the new owner file.
 
 The reader checks the version and bytes again even for a cached search. A newer acquisition does not replace the requested version. An archived source, unavailable original, invalid range or unsupported format fails with exit 1. No nearby passage is substituted. Run `make smoke` to check a repeated phrase across a restart and an incorrect source ID with identical content.
+
+A matching original can also include an optional origin display name of up to 1,024 bytes. Use the version ID and digest for identification. The [browser reader](note-reader.md#search-beside-a-note) shows these matches in pages of 20.
