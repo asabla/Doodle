@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  drawFrame,
+  wrapFrame,
+  insertFrame,
   members,
   enclosed,
   stackCards,
@@ -106,5 +109,33 @@ test("selection encloses whole cards and clamps a nested group as a single unit"
   assert.deepEqual(
     stackCards(board, selected, true).map((i) => i.id),
     ["f", "b", "c", "a"],
+  );
+});
+
+test("drawing never steals a child and grouping preserves all nested parents", () => {
+  const board = {
+    items: [
+      { id: "outer", x: -200, y: -150, width: 400, height: 300 },
+      {
+        id: "inner",
+        parent: "outer",
+        x: -100,
+        y: -100,
+        width: 200,
+        height: 200,
+      },
+      { id: "child", parent: "inner", x: 0, y: 0, width: 60, height: 60 },
+      { id: "peer", x: 90, y: 90, width: 60, height: 60 },
+    ],
+  };
+  const frame = drawFrame(board, { x: -20, y: -20 }, { x: 160, y: 160 });
+  assert.deepEqual([...frame.ids], ["peer"]);
+  assert.equal(drawFrame(board, { x: 0, y: 0 }, { x: 40, y: 100 }), undefined);
+  assert.equal(wrapFrame(board, new Set(["peer", "child"])), undefined);
+  const wrapped = wrapFrame(board, new Set(["outer", "child"]));
+  insertFrame(board, { ...wrapped.bounds, id: "new" }, wrapped.ids);
+  assert.deepEqual(
+    board.items.map((i) => i.parent),
+    [undefined, "new", "outer", "inner", undefined],
   );
 });
