@@ -24,6 +24,7 @@
   margin: 0 6px;
 }
 #board-list,
+#sketch-tool,
 #geometry input,
 #geometry select,
 #board-label {
@@ -406,4 +407,41 @@
 }
 #world .shape .hit {
   pointer-events: all;
+}
+
+#sketch-tool {
+  font-size: 13px;
+  font-weight: 650;
+}
+#sketch-tool:has(option:not(:first-child):checked) {
+  color: var(--paper);
+  background: var(--accent);
+}
+#sketch {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+  touch-action: none;
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  user-select: none;
+}
+#sketch svg {
+  width: 100%;
+  height: 100%;
+  stroke: var(--accent);
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+#sketch circle {
+  fill: var(--paper);
+  stroke: var(--focus);
+  stroke-width: 2;
+}
+#board-area:has(#sketch:not([hidden])) #camera,
+#board-area:has(#sketch:not([hidden])) #empty-board {
+  visibility: hidden;
 }
