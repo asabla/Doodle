@@ -25,7 +25,7 @@ doodle show "$OWNER" "$PROJECT" "$NOTE"
 printf '%s' 'Compare both clocks.' | doodle edit "$OWNER" "$PROJECT" "$NOTE" 1 clock-2
 ```
 
-List and changes accept a final cursor argument. They return up to 100 items. See [resuming a projection](records-api.md#resume-a-projection) for catch-up after a disconnect. Use call for any supported v1 request. The live service reports its capabilities. Source import, search, references, relationships and job commands remain separate work.
+List and changes accept a final cursor argument. They return up to 100 items. See [resuming a projection](records-api.md#resume-a-projection) for catch-up after a disconnect. Use call for any supported v1 request. The live service reports its capabilities. [File imports](imports.md) and [offline search](search.md) each need their own owner capability. References, relationships and job commands remain separate work.
 
 ## Process JSON Lines
 

@@ -15,8 +15,8 @@ import (
 )
 
 type launch struct {
-	path, title                            string
-	restricted, headless, records, imports bool
+	path, title                                    string
+	restricted, headless, records, imports, search bool
 }
 
 func (l launch) open(ctx context.Context) (server.Project, io.Closer, error) {
@@ -62,7 +62,13 @@ func (l launch) open(ctx context.Context) (server.Project, io.Closer, error) {
 		imports = p
 	}
 
+	var index server.Searcher
+	if l.search {
+		index = p.Index()
+	}
+
 	return server.Project{
+		Search:  index,
 		Imports: imports, InputLimit: int64(cfg.InputMiB) << 20,
 		Records: records,
 		ID:      info.ID, Title: info.Title, Revision: info.Revision, Format: info.Format,
