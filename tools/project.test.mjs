@@ -385,3 +385,72 @@ test(
     await service.stop();
   },
 );
+
+test(
+  "passage reopens the exact original after restart and rejects a different source",
+  { timeout: 20000 },
+  async (t) => {
+    const opts = await workspace(t);
+    const binary = join(opts.cwd, "doodle");
+    await copyFile("bin/doodle", binary);
+    const run = (args, input = "", status = 0) => {
+      const child = spawnSync(binary, args, {
+        ...opts,
+        input,
+        encoding: "utf8",
+        timeout: 5000,
+      });
+      assert.equal(child.status, status, child.stderr);
+      if (status !== 0) {
+        assert.equal(child.stdout, "");
+        return;
+      }
+      return JSON.parse(child.stdout);
+    };
+    const first = await start(
+      t,
+      binary,
+      opts,
+      "--create",
+      "Log",
+      "--imports",
+      "--search",
+      "--headless",
+    );
+    const projectId = run(["status", first.owner]).id;
+    const text = "Å sea\r\nsea\n";
+    const add = (key) =>
+      run(["add", first.owner, projectId, key, "-"], text).entries[0].receipt;
+    const original = add("log");
+    const copy = add("second");
+    const locator = {
+      version: 1,
+      projectId,
+      id: original.sourceId,
+      versionId: original.versionId,
+      sha256: original.sha256,
+      startByte: 8,
+      endByte: 11,
+    };
+    await first.stop();
+    const second = await start(t, binary, opts, "--search", "--headless");
+    const args = ["passage", second.owner];
+    const got = run(args, JSON.stringify(locator));
+    assert.deepEqual(got.locator, locator);
+    assert.deepEqual(
+      [got.before, got.quote, got.after],
+      ["Å sea\r\n", "sea", "\n"],
+    );
+    for (const patch of [
+      { id: copy.sourceId },
+      { projectId: "outside" },
+      { startByte: 1 },
+      { startByte: null },
+      { extra: true },
+    ]) {
+      run(args, JSON.stringify({ ...locator, ...patch }), 1);
+    }
+    run(args, JSON.stringify(locator).replace("{", '{"version":1,'), 1);
+    await second.stop();
+  },
+);

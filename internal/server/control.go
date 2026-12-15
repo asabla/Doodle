@@ -130,18 +130,7 @@ func (c *control) handler(a *access) http.Handler {
 		w.Header().Set("Connection", "close")
 		w.Header().Set("Cache-Control", "no-store")
 
-		if r.Method == http.MethodPost && r.URL.Path == searchPath && a.project.Search != nil {
-			c.search(a, w, r)
-			return
-		}
-
-		if r.Method == http.MethodPost && r.URL.Path == importPath && a.project.Imports != nil {
-			c.receive(a, w, r)
-			return
-		}
-
-		if r.Method == http.MethodPost && r.URL.Path == "/api/v1" && a.project.Records != nil {
-			c.ownerRecords(a, w, r)
+		if r.Method == http.MethodPost && c.operation(a, w, r) {
 			return
 		}
 
@@ -215,4 +204,23 @@ func ownerRequest(ctx context.Context, file, method, path string, body io.Reader
 	req.Header.Set("Authorization", "Bearer "+key.Token)
 
 	return transport.RoundTrip(req)
+}
+
+// These operations manage their own credential checks. Reading a request body
+// under the owner lock would let a slow client block revocation.
+func (c *control) operation(a *access, w http.ResponseWriter, r *http.Request) bool {
+	switch {
+	case r.URL.Path == passagePath && a.project.Search != nil:
+		a.passage(w, r, func() bool { return c.granted(a, r) })
+	case r.URL.Path == searchPath && a.project.Search != nil:
+		c.search(a, w, r)
+	case r.URL.Path == importPath && a.project.Imports != nil:
+		c.receive(a, w, r)
+	case r.URL.Path == "/api/v1" && a.project.Records != nil:
+		c.ownerRecords(a, w, r)
+	default:
+		return false
+	}
+
+	return true
 }
