@@ -96,7 +96,12 @@ export function readBoard(value, project) {
 
 /** @param {Board} board @param {string} id */
 export function descendants(board, id) {
-  const group = new Set([id]);
+  return members(board, new Set([id]));
+}
+
+/** @param {Board} board @param {Set<string>} roots */
+export function members(board, roots) {
+  const group = new Set(roots);
   let size = 0;
   while (group.size > size) {
     size = group.size;
@@ -241,4 +246,36 @@ export function placeNear(board, item, center) {
       return;
     }
   }
+}
+
+/** @param {Board} board @param {Point} a @param {Point} b */
+export function enclosed(board, a, b) {
+  const left = Math.min(a.x, b.x);
+  const top = Math.min(a.y, b.y);
+  const right = Math.max(a.x, b.x);
+  const bottom = Math.max(a.y, b.y);
+  return new Set(
+    board.items
+      .filter(
+        (i) =>
+          i.x >= left &&
+          i.y >= top &&
+          i.x + i.width <= right &&
+          i.y + i.height <= bottom,
+      )
+      .map((i) => i.id),
+  );
+}
+
+// Keep frames in their existing slots so raising a card never raises a frame over its children.
+/** @param {Board} board @param {Set<string>} ids @param {boolean} front */
+export function stackCards(board, ids, front) {
+  const cards = board.items.filter((i) => i.kind !== "section");
+  const selected = cards.filter((i) => ids.has(i.id));
+  const rest = cards.filter((i) => !ids.has(i.id));
+  const ordered = front ? [...rest, ...selected] : [...selected, ...rest];
+  let index = 0;
+  return board.items.map((i) =>
+    i.kind === "section" ? i : (ordered[index++] ?? i),
+  );
 }

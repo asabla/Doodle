@@ -234,9 +234,10 @@
         <section
           id="surface"
           tabindex="0"
-          aria-label="Canvas. Drag empty space to pan. Use arrow keys to move a focused item."
+          aria-label="Canvas. Drag empty space to pan. Shift and drag to select items. Shift and Space toggles a focused item. Arrow keys move the selection."
         >
           <div id="world"></div>
+          <div id="marquee" hidden></div>
           <div id="empty-board"></div>
         </section>
         <div id="camera">
@@ -259,6 +260,10 @@
           <button id="edit-label" type="button">Edit text</button>
           <button id="reverse" type="button">Reverse</button>
           <button id="remove" type="button">Remove</button>
+        </div>
+        <div id="layers" hidden>
+          <button type="button" id="to-front">Bring to front</button>
+          <button type="button" id="to-back">Send to back</button>
         </div>
         <form id="geometry" hidden>
           <label

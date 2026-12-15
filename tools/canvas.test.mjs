@@ -234,3 +234,76 @@ test(
     assert.deepEqual(errors, []);
   },
 );
+
+async function openBoard(t, items, edges = []) {
+  const kit = await setup(t);
+  const id = "from-cli";
+  kit.call({
+    operation: "save",
+    id,
+    key: "initial",
+    expectedRevision: 0,
+    document: { title: "Tide and ship clocks", items, edges },
+  });
+  await kit.click("Canvases");
+  await kit.saved(1);
+  return { ...kit, read: () => kit.load(id).document };
+}
+
+function card(id, x, y, extra = {}) {
+  return { id, x, y, kind: "text", width: 160, height: 90, text: id, ...extra };
+}
+
+test(
+  "a box, Shift and the keyboard move a nested selection once and preserve stack order",
+  { timeout: 45000 },
+  async (t) => {
+    const { page, read, click, saved, errors } = await openBoard(t, [
+      card("frame", -300, -140, { kind: "section", width: 300, height: 260 }),
+      card("first", -260, -70, { parent: "frame" }),
+      card("second", 130, -60),
+    ]);
+    const frame = page.locator(".section");
+    const box = await frame.boundingBox();
+    const selected = page.locator('.placement[aria-pressed="true"]');
+    await page.keyboard.down("Shift");
+    await page.mouse.move(box.x + box.width + 12, box.y + box.height + 12);
+    await page.mouse.down();
+    await page.mouse.move(box.x - 12, box.y - 12, { steps: 4 });
+    await page.mouse.up();
+    await page.keyboard.up("Shift");
+    assert.equal(await selected.count(), 2);
+    await page.keyboard.press("ArrowRight");
+    await saved(2);
+    assert.deepEqual(
+      read().items.map((i) => i.x),
+      [-292, -252, 130],
+    );
+    const other = page.locator(".text").getByText("second");
+    await other.click({ modifiers: ["Shift"] });
+    assert.equal(await selected.count(), 3);
+    await page.keyboard.press("Shift+Space");
+    assert.equal(await selected.count(), 2);
+    await click("Bring to front");
+    await saved(3);
+    assert.deepEqual(
+      read().items.map((i) => i.id),
+      ["frame", "second", "first"],
+    );
+    await click("Remove");
+    await saved(4);
+    assert.deepEqual(
+      read().items.map((i) => i.id),
+      ["second"],
+    );
+    await click("Undo");
+    await saved(5);
+    assert.equal(read().items.length, 3);
+    await page.locator("#surface").focus();
+    await page.keyboard.press("Control+a");
+    assert.equal(await selected.count(), 3);
+    await page.keyboard.press("Escape");
+    assert.equal(await selected.count(), 0);
+    assert.deepEqual(errors, []);
+  },
+);

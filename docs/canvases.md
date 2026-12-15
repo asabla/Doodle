@@ -53,3 +53,9 @@ Each saved change creates a revision. **Undo** and **Redo** write new revisions.
 If the reply is lost, choose **Retry save** to repeat the original request once with its original key. If someone else saved first, use **Save as new canvas** to keep both versions or **Discard changes** to reload. Pending edits exist only in the current tab. Closing or refreshing the tab or losing access clears them.
 
 Run `make library-browser` with the integration tools installed. The browser test uses a packaged server and checks project references, group movement, cancellation, undo, a competing CLI edit and a lost save reply.
+
+## Select multiple items
+
+Shift-click a card or section to toggle its selection. Shift-drag from empty space in either direction to select items fully inside the rectangle. Press Escape to cancel the gesture or clear a completed selection. With focus on the board, use Shift+Space to toggle an item and Control+A or Command+A to select all items.
+
+Drag any selected item or press an arrow key to move the selection in one revision. A selected section moves its descendants exactly once even if they are selected too. **Bring to front** and **Send to back** reorder cards while keeping section slots and the relative order of selected cards. **Remove** deletes only selected placements and their incident lines. Undo restores the prior arrangement. With focus on the board, use Control+Z or Command+Z to undo and add Shift to redo.

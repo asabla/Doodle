@@ -6,6 +6,9 @@ import {
   fit,
   integer,
   moveGroup,
+  members,
+  enclosed,
+  stackCards,
   placeNear,
   readBoard,
   record,
@@ -127,10 +130,19 @@ class Studio {
   /** @type {Map<string,Preview>} */ previews = new Map();
   /** @type {Camera} */ camera = { x: 0, y: 0, zoom: 1 };
   /** @type {Item|undefined} */ incoming;
-  /** @type {{pointer:number,origin:Point,camera:Camera,data:Board,id:string,moved:boolean}|undefined} */ drag;
+  /** @type {{pointer:number,origin:Point,camera:Camera,data:Board,id:string,moved:boolean,box:boolean}|undefined} */ drag;
   /** @type {AbortController|undefined} */ reads;
   busy = false;
-  selected = "";
+  /** @type {Set<string>} */ selection = new Set();
+  get selected() {
+    return this.selection.size === 1
+      ? (this.selection.values().next().value ?? "")
+      : "";
+  }
+  /** @param {string} id */
+  set selected(id) {
+    this.selection = new Set(id ? [id] : []);
+  }
   connecting = "";
   surface = element("surface");
   world = element("world");
@@ -210,6 +222,8 @@ class Studio {
       "edit-label": () => this.editLabel(),
       reverse: () => this.reverse(),
       remove: () => this.remove(),
+      "to-front": () => this.stack(true),
+      "to-back": () => this.stack(false),
       undo: () => this.history("undo"),
       redo: () => this.history("redo"),
       "retry-board": () => this.retry(),
@@ -232,6 +246,7 @@ class Studio {
     this.current = undefined;
     this.pending = undefined;
     this.drag = undefined;
+    element("marquee").hidden = true;
     this.incoming = undefined;
     this.past = [];
     this.future = [];
@@ -601,6 +616,7 @@ class Studio {
     if (this.pending && !this.busy) {
       element("properties").scrollTop = 0;
     }
+    element("layers").inert = disabled;
     element("geometry").inert = element("local-actions").inert = disabled;
     this.placementControl();
   }
@@ -693,6 +709,32 @@ class Studio {
     this.inspect();
   }
 
+  /** @param {string} id */
+  toggle(id) {
+    if (this.edge()) {
+      this.selection.clear();
+    }
+    if (!this.selection.delete(id)) {
+      this.selection.add(id);
+    }
+    this.decorate();
+    this.inspect();
+  }
+
+  /** @param {boolean} front */
+  stack(front) {
+    const data = this.current?.data;
+    if (!data || this.blocked()) {
+      return;
+    }
+    const items = stackCards(data, this.selection, front);
+    if (items.some((item, n) => item !== data.items[n])) {
+      this.change((board) => {
+        board.items = items;
+      });
+    }
+  }
+
   item() {
     return this.current?.data.items.find((i) => i.id === this.selected);
   }
@@ -730,11 +772,13 @@ class Studio {
   }
 
   remove() {
-    if (!this.edge() && !this.item()) {
+    if (!this.selection.size) {
       return;
     }
     this.change((board) => {
-      removePlacement(board, this.selected);
+      for (const id of this.selection) {
+        removePlacement(board, id);
+      }
       this.selected = "";
     });
   }
@@ -817,6 +861,16 @@ class Studio {
         board.edges.length +
         (board.edges.length === 1 ? " connection" : " connections")
       : "";
+    if (board) {
+      const ids = new Set(
+        [...board.items, ...board.edges].map((item) => item.id),
+      );
+      for (const id of this.selection) {
+        if (!ids.has(id)) {
+          this.selection.delete(id);
+        }
+      }
+    }
     this.render(board);
     this.inspect();
     this.transform();
@@ -944,7 +998,7 @@ class Studio {
     for (const node of this.world.querySelectorAll("button")) {
       node.setAttribute(
         "aria-pressed",
-        String(node.dataset.key === this.selected),
+        String(this.selection.has(node.dataset.key ?? "")),
       );
     }
   }
@@ -952,21 +1006,36 @@ class Studio {
   inspect() {
     const i = this.item();
     const edge = this.edge();
-    element("local-actions").hidden = !i && !edge;
+    const many = this.selection.size > 1;
+    element("target").replaceChildren();
+    this.describe(i, edge, many);
+    element("layers").hidden = !this.current?.data.items.some(
+      (it) => it.kind !== "section" && this.selection.has(it.id),
+    );
+    element("local-actions").hidden = !i && !edge && !many;
     element("geometry").hidden = !i;
     button("reverse").hidden = !edge;
-    button("edit-label").hidden = Boolean(i && !i.text);
-    element("target").replaceChildren();
+    button("edit-label").hidden = many || Boolean(i && !i.text);
+  }
+
+  /** @param {Item|undefined} i @param {import("./board.js").Edge|undefined} edge @param {boolean} many */
+  describe(i, edge, many) {
     element("detail-title").textContent = edge
       ? "Local connection"
       : i
         ? i.kind[0]?.toUpperCase() + i.kind.slice(1)
         : "Canvas";
     const detail = element("detail");
+    if (many) {
+      element("detail-title").textContent = this.selection.size + " selected";
+      detail.textContent =
+        "Drag a selected item or use arrow keys to move the selection. Removing placements also removes their lines. Shared records stay in the project.";
+      return;
+    }
     if (!i || !this.current) {
       detail.textContent = edge
         ? (edge.label || "Connection") + " · Local to this canvas."
-        : "Drag an item to move it. Drag empty space to pan. Use the wheel to zoom around the pointer.";
+        : "Shift-click items or Shift-drag a box to select several. Drag empty space to pan. Use the wheel to zoom.";
       return;
     }
     detail.textContent =
@@ -1143,23 +1212,32 @@ class Studio {
   }
 
   /** @param {PointerEvent} e */
+  focusTarget(e) {
+    const node =
+      e.target instanceof Element ? e.target.closest("button") : null;
+    (node ?? this.surface).focus({ preventScroll: true });
+    return node;
+  }
+
+  /** @param {PointerEvent} e */
   start(e) {
     if (this.blocked() || !this.current || e.button !== 0 || !e.isPrimary) {
       return;
     }
-    const node =
-      e.target instanceof Element ? e.target.closest("button") : null;
+    const node = this.focusTarget(e);
     const id = node?.dataset.key ?? "";
     e.preventDefault();
-    if (node) {
-      node.focus({ preventScroll: true });
-    } else {
-      this.surface.focus({ preventScroll: true });
-    }
-    const connecting = this.connecting;
-    this.choose(id);
-    if (connecting || this.edge()) {
+    if (this.connecting || node?.classList.contains("edge")) {
+      this.choose(id);
       return;
+    }
+    if (e.shiftKey && id) {
+      this.toggle(id);
+      return;
+    }
+    const box = e.shiftKey && !id;
+    if (!box && !this.selection.has(id)) {
+      this.choose(id);
     }
     this.surface.setPointerCapture(e.pointerId);
     this.drag = {
@@ -1169,6 +1247,7 @@ class Studio {
       data: this.current.data,
       id,
       moved: false,
+      box,
     };
   }
 
@@ -1185,6 +1264,15 @@ class Studio {
       return;
     }
     drag.moved = true;
+    if (drag.box) {
+      const rect = element("marquee");
+      rect.hidden = false;
+      rect.style.left = Math.min(drag.origin.x, point.x) + "px";
+      rect.style.top = Math.min(drag.origin.y, point.y) + "px";
+      rect.style.width = Math.abs(x) + "px";
+      rect.style.height = Math.abs(y) + "px";
+      return;
+    }
     if (!drag.id) {
       this.camera = {
         x: drag.camera.x + x,
@@ -1195,7 +1283,7 @@ class Studio {
       return;
     }
     const board = this.current.data;
-    const moved = descendants(board, drag.id);
+    const moved = members(board, this.selection);
     drag.data = {
       ...board,
       items: board.items.map((i) => (moved.has(i.id) ? { ...i } : i)),
@@ -1218,6 +1306,19 @@ class Studio {
     }
     this.move(e);
     this.drag = undefined;
+    if (drag.box && drag.moved) {
+      element("marquee").hidden = true;
+      this.selection = enclosed(
+        this.current.data,
+        worldPoint(drag.camera, drag.origin),
+        worldPoint(drag.camera, this.point(e)),
+      );
+      this.decorate();
+      this.inspect();
+    }
+    if (!drag.moved && drag.id && this.selection.size > 1) {
+      this.choose(drag.id);
+    }
     if (drag.moved && drag.id) {
       this.commit({ ...this.current, data: drag.data }, "edit");
     }
@@ -1228,9 +1329,44 @@ class Studio {
     if (this.drag?.pointer !== pointer) {
       return;
     }
+    element("marquee").hidden = true;
     this.camera = this.drag.camera;
     this.drag = undefined;
     this.paint();
+  }
+
+  /** @param {KeyboardEvent} event */
+  shortcut(event) {
+    if (!this.current || this.connecting) {
+      return false;
+    }
+    if (event.ctrlKey || event.metaKey) {
+      if (event.key.toLowerCase() === "a") {
+        event.preventDefault();
+        this.selection = new Set(this.current.data.items.map((i) => i.id));
+        this.decorate();
+        this.inspect();
+        return true;
+      }
+      if (event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        this.history(event.shiftKey ? "redo" : "undo");
+        return true;
+      }
+    }
+    if (
+      event.shiftKey &&
+      event.key === " " &&
+      event.target instanceof HTMLButtonElement &&
+      event.target.classList.contains("placement")
+    ) {
+      event.preventDefault();
+      if (!event.repeat) {
+        this.toggle(event.target.dataset.key ?? "");
+      }
+      return true;
+    }
+    return false;
   }
 
   /** @param {KeyboardEvent} event */
@@ -1238,6 +1374,8 @@ class Studio {
     if (event.key === "Escape") {
       if (this.drag) {
         this.cancel(this.drag.pointer);
+      } else if (!this.connecting && !this.blocked()) {
+        this.choose("");
       }
       this.connecting = "";
       this.controls();
@@ -1249,10 +1387,13 @@ class Studio {
     if (this.blocked()) {
       return;
     }
+    if (this.shortcut(event)) {
+      return;
+    }
     const id =
       event.target instanceof HTMLButtonElement
         ? event.target.dataset.key
-        : undefined;
+        : this.selection.values().next().value;
     if (!id) {
       return;
     }
@@ -1265,10 +1406,18 @@ class Studio {
     ]).get(event.key);
     if (direction) {
       event.preventDefault();
-      this.selected = id;
-      if (this.item()) {
+      if (!this.selection.has(id)) {
+        this.selected = id;
+      }
+      if (this.item() || this.selection.size > 1) {
         this.change((board) =>
-          moveGroup(board, id, direction[0] ?? 0, direction[1] ?? 0),
+          moveGroup(
+            board,
+            id,
+            direction[0] ?? 0,
+            direction[1] ?? 0,
+            members(board, this.selection),
+          ),
         );
       }
     }
