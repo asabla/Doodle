@@ -1,7 +1,7 @@
 import { serverStatus } from "./status.js";
 
 const status = document.querySelector('[role="status"]');
-const button = document.querySelector("button");
+const button = document.querySelector("#check");
 if (!status || !button) {
   throw new Error("Missing connection controls");
 }
@@ -34,12 +34,14 @@ if (location.search === "?project") {
 function enableAccess() {
   const section = document.querySelector("#access");
   const request = document.querySelector("#request");
+  const notes = document.querySelector("#notes");
   const inspect = document.querySelector("#inspect");
   const message = document.querySelector("#message");
   if (
     !(section instanceof HTMLElement) ||
     !(request instanceof HTMLButtonElement) ||
     !(inspect instanceof HTMLButtonElement) ||
+    !(notes instanceof HTMLButtonElement) ||
     !message
   ) {
     throw new Error("Missing project controls");
@@ -47,7 +49,13 @@ function enableAccess() {
 
   section.hidden = false;
   let token = "";
-  request.addEventListener("click", () => {
+  let reader = false;
+  request.addEventListener("click", () => begin(false));
+  notes.addEventListener("click", () => begin(true));
+  /** @param {boolean} withNotes */
+  const begin = (withNotes) => {
+    reader = withNotes;
+    notes.disabled = true;
     request.disabled = true;
     inspect.hidden = true;
     message.textContent = "Requesting access…";
@@ -55,7 +63,7 @@ function enableAccess() {
     getCode()
       .then((pair) => {
         token = pair.token;
-        message.textContent = `In a terminal, run doodle approve OWNER_FILE ${pair.code} within one minute. Use the owner file path printed by doodle serve.`;
+        message.textContent = `In a terminal, run doodle ${reader ? "approve-records" : "approve"} OWNER_FILE ${pair.code} within one minute. Use the owner file path printed by doodle serve.`;
         inspect.textContent = "Check approval";
         inspect.hidden = false;
       })
@@ -64,14 +72,26 @@ function enableAccess() {
           "Cannot request access. Check the server address.";
       })
       .finally(() => {
-        request.disabled = false;
+        request.disabled = notes.disabled = false;
       });
-  });
+  };
   inspect.addEventListener("click", () => {
-    inspect.disabled = request.disabled = true;
+    inspect.disabled = request.disabled = notes.disabled = true;
     readProject(token)
-      .then((label) => {
-        message.textContent = label;
+      .then(async (project) => {
+        if (reader) {
+          const { openReader } = await import("./reader.js");
+          openReader(token, project, (reason) => {
+            message.textContent = reason;
+            notes.focus();
+          });
+          token = "";
+          inspect.hidden = true;
+          message.textContent = "";
+          return;
+        }
+        message.textContent =
+          project.title + " · Revision " + String(project.revision);
         inspect.textContent = "Refresh project";
       })
       .catch(() => {
@@ -81,7 +101,7 @@ function enableAccess() {
         inspect.hidden = true;
       })
       .finally(() => {
-        inspect.disabled = request.disabled = false;
+        inspect.disabled = request.disabled = notes.disabled = false;
       });
   });
 }
@@ -128,6 +148,8 @@ async function readProject(token) {
   if (
     !project ||
     typeof project !== "object" ||
+    !("id" in project) ||
+    typeof project.id !== "string" ||
     !("title" in project) ||
     !("revision" in project) ||
     typeof project.title !== "string" ||
@@ -135,5 +157,5 @@ async function readProject(token) {
   ) {
     throw new Error("Invalid project");
   }
-  return `${project.title} · Revision ${project.revision}`;
+  return { title: project.title, revision: project.revision, id: project.id };
 }

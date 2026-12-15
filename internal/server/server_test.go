@@ -16,6 +16,7 @@ func TestPublicRoutes(t *testing.T) {
 	}{
 		{"/", "text/html", "Doodle"},
 		{"/app.js", "text/javascript", "serverStatus"},
+		{"/reader.js", "text/javascript", "openReader"},
 		{"/status.js", "text/javascript", "/api/version"},
 		{"/style.css", "text/css", "color-scheme"},
 		{"/api/version", "text/plain", "test-build"},

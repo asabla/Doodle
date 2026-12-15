@@ -43,3 +43,5 @@ Drag a card or use its arrow keys. Select one card, choose **Connect**, then act
 ## First use and scope
 
 With no project, offer **Open project**, **Create project** and a separate **Explore sample** action. A new empty project should offer import and a blank canvas. Never populate a real project with sample data. This study starts inside the sample. It does not implement project creation, persistent layout, imports or source editing. The three views are fixed. [#25](https://github.com/asabla/Doodle/issues/25) covers opening, splitting and restoring arbitrary views after restart. A browser may restrict local caption tracks, so the video reader also prints the cue.
+
+For a live comparison using project data, follow the [note reader guide](../note-reader.md).
