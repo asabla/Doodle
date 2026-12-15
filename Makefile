@@ -21,6 +21,8 @@ help:
 	  'make web       Check browser types and run unit tests.' \
 	  'make -j4 check-web  Run all web checks, including Chrome.' \
 	  'make check     Run Go and web tests plus type checks.' \
+	  'make regression  Run Go regressions, fuzz seeds and the offline corpus.' \
+	  'make fuzz      Explore source version and passage boundaries.' \
 	  'make bench     Time clean and incremental builds in a temporary copy.' \
 	  'make fmt       Format Go source and imports.' \
 	  'make -j4 verify  Run all checks, including race and binary smoke tests.'
@@ -77,6 +79,15 @@ test:
 .PHONY: corpus
 corpus:
 	node --test testdata/north-sound/build.test.mjs
+
+.PHONY: regression compatibility fuzz
+regression: override PKG := ./...
+regression: test corpus
+compatibility: contracts corpus
+
+FUZZTIME ?= 60s
+fuzz:
+	go test -run='^$$' -fuzz='^FuzzResolve$$' -fuzztime=$(FUZZTIME) -parallel=2 ./contracts/v1/fake
 
 web:
 	@test -f node_modules/typescript-native/bin/tsc || { echo 'Run make setup first.'; exit 1; }

@@ -36,6 +36,10 @@ func applicationPackage(name string) bool {
 }
 
 func allowed(from, target string) bool {
+	if within(target, module+"internal/testkit") {
+		return false
+	}
+
 	local := strings.TrimPrefix(target, module)
 	domain := within(local, "internal/domain")
 
@@ -136,6 +140,7 @@ func checkFile(t *testing.T, root fs.FS, file string) error {
 
 func TestForbiddenImports(t *testing.T) {
 	for _, example := range [][2]string{
+		{"cmd/doodle", module + "internal/testkit"},
 		{"internal/domain", "os"},
 		{"internal/domain/notes", "time"},
 		{"internal/app", "database/sql"},
