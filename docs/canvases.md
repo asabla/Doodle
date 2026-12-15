@@ -111,3 +111,11 @@ Selection boxes and Select All operate on visible items. A move still translates
 Select **Remember view** to keep the centre and zoom for this board after a reload. Clear the checkbox to delete the saved view. This is off by default. It does not save selections or collapsed sections and never creates a board revision.
 
 The browser stores three numbers under a hash of the project and board IDs. The hash does not encrypt the data. Other tabs and future servers at the same origin can read it. Use the same browser profile, host and port to restore it. A new approval is still required. Clearing site data removes all saved views for that origin.
+
+## Read beside a canvas
+
+Select a note or passage and choose **Open beside**. The reading pane stays open as you work on the board. Choose **Close material** to return to the inspector. On narrow windows, the pane can occupy the inspector area.
+
+Opening a note reads its current revision. The pane shows that revision until you open it again. A passage opens the saved source version with the original byte range highlighted. The reader checks the version, SHA-256 digest and UTF-8 byte offsets before displaying the text. An unavailable or changed original shows an error. It never substitutes a matching phrase from another location.
+
+Switching or reloading boards, removing the open placement or leaving the editor clears the pane. Reading does not change board history.
