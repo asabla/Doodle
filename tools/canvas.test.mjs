@@ -69,6 +69,10 @@ async function setup(t, links = false) {
     saved,
     errors,
     editNote,
+    paste: (value) =>
+      cli(["add", owner, projectId, "paste", "-"], value).entries[0].receipt,
+    resolvePassage: (locator) =>
+      cli(["passage", owner], JSON.stringify(locator)),
     addNote: (value) =>
       cli(["note", owner, projectId, "another"], value).note.id,
     noteId,
@@ -1133,6 +1137,63 @@ test(
       ["backlinks", "l099"],
       ["archivedBacklinks", ""],
     ]);
+    assert.deepEqual(errors, []);
+  },
+);
+
+test(
+  "use a multiline selection from a later match on a canvas",
+  { timeout: 45000 },
+  async (t) => {
+    const { page, click, label, saved, load, paste, resolvePassage, errors } =
+      await setup(t);
+    const prefix = "Åland\r\nReading 1\r\n𝄞\r\n";
+    const quote = "Reading 2\r\nÖst";
+    const receipt = paste(prefix + quote);
+    await click("Search project");
+    await page.getByLabel("Exact phrase").fill("Reading");
+    await click("Search");
+    await page.locator("#hits button").click();
+    await click("Next occurrence");
+    const field = page.getByLabel("Original text", { exact: true });
+    await click("Select passage");
+    await field.press("ArrowRight");
+    await click("Use selection");
+    await page.getByText(/Select at least one/).waitFor();
+    await field.press("Escape");
+    assert.equal(await page.locator("#original mark").textContent(), "Reading");
+    await click("Select passage");
+    await field.press("Shift+End");
+    await click("Use selection");
+    assert.equal(
+      await page.locator("#original mark").textContent(),
+      "Reading 2",
+    );
+    await click("Reset to match");
+    assert.equal(await page.locator("#position").textContent(), "2 of 2");
+    await click("Select passage");
+    await field.press("Control+Shift+End");
+    await click("Use selection");
+    assert.equal(await page.locator("#original mark").textContent(), quote);
+    assert.equal(await field.inputValue(), "");
+    await click("Place passage");
+    await click("New canvas");
+    await label("Field notes");
+    await saved(1);
+    await click("Place here");
+    await saved(2);
+    const { locator } = load(await page.locator("#board-list").inputValue())
+      .document.items[0];
+    assert.equal(locator.versionId, receipt.versionId);
+    assert.equal(locator.startByte, Buffer.byteLength(prefix));
+    assert.equal(locator.endByte, Buffer.byteLength(prefix + quote));
+    assert.equal(resolvePassage(locator).quote, quote);
+    await click("Open beside");
+    await page.locator("#material-body mark").waitFor();
+    assert.equal(
+      await page.locator("#material-body mark").textContent(),
+      quote,
+    );
     assert.deepEqual(errors, []);
   },
 );

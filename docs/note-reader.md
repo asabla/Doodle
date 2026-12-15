@@ -38,3 +38,9 @@ Start `doodle serve --project DIR --records --search`. Add `--imports` if you al
 Source metadata, notes and questions show excerpts. Full passage inspection currently covers searchable UTF-8 originals only. Sessions do not save searches or citations. Closing the reader clears the view. Information copied to the clipboard stays outside Doodle.
 
 Run `make library-browser` with the same Chrome or Chromium installation as `make web-browser`. The test starts the packaged server in a temporary project, imports the North Sound log and checks the second occurrence of “Holding position.” against the original bytes with the CLI. It also checks a changed response, an excluded file, stale pagination and revocation.
+
+## Select more than the search phrase
+
+Open a verified original and choose an occurrence. Choose **Select passage**. The read-only text starts with that occurrence selected. Drag over the text or use Shift with the arrow keys to select any complete passage, including line breaks. **Use selection** updates the highlight and byte range. **Cancel** or Escape keeps the prior selection.
+
+**Copy reference** and **Place passage** use the highlighted range in the original version. **Reset to match** returns to the current search occurrence. Moving to a different match also resets the range. The selection does not modify the source. Its byte offsets preserve the original line endings, including CRLF.

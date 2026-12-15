@@ -1,3 +1,4 @@
+import { PassagePicker } from "./passage-picker.js";
 import { element, input } from "./reader.js";
 
 /** @typedef {{projectId:string,version:number,id:string,versionId:string,sha256:string,startByte:number,endByte:number}} Locator */
@@ -222,6 +223,9 @@ class Library {
   position = 0;
   /** @type {Locator|undefined} */ selection;
   reference = "";
+  picker = new PassagePicker();
+  start = 0;
+  end = 0;
   /** @param {string} token @param {string} project @param {Session} session */
   constructor(token, project, session) {
     this.token = token;
@@ -285,6 +289,28 @@ class Library {
       () => this.show(this.position + 1),
       options,
     );
+    button("adjust-passage").addEventListener(
+      "click",
+      () => {
+        const source = this.source;
+        if (source) {
+          this.picker.open(source.text, this.start, this.end, (start, end) => {
+            if (this.source === source) {
+              this.present(source, start, end);
+            }
+          });
+        }
+      },
+      options,
+    );
+    button("match").addEventListener(
+      "click",
+      () => {
+        this.show(this.position);
+        button("adjust-passage").focus();
+      },
+      options,
+    );
     button("copy").addEventListener("click", () => this.copy(), options);
     signal.addEventListener("abort", () => {
       this.token = "";
@@ -318,6 +344,7 @@ class Library {
 
   /** @param {string} message */
   clear(message) {
+    this.picker.close();
     this.source = undefined;
     this.selection = undefined;
     this.reference = "";
@@ -513,9 +540,18 @@ class Library {
       return;
     }
     this.position = position;
-    const before = source.text.slice(0, at);
+    this.present(source, at, at + source.phrase.length);
+  }
+
+  /** @param {Awaited<ReturnType<typeof verify>>} source @param {number} start @param {number} end */
+  present(source, start, end) {
+    this.start = start;
+    this.end = end;
+    const position = this.position;
+    const before = source.text.slice(0, start);
+    const quote = source.text.slice(start, end);
     const startByte = encoder.encode(before).length;
-    const endByte = startByte + encoder.encode(source.phrase).length;
+    const endByte = startByte + encoder.encode(quote).length;
     this.selection = { ...source.locator, startByte, endByte };
     this.reference = JSON.stringify(this.selection);
     input("reference").hidden = true;
@@ -524,7 +560,10 @@ class Library {
     element("bytes").textContent = "Bytes " + startByte + "–" + (endByte - 1);
     element("position").textContent =
       position + 1 + " of " + source.positions.length;
-    element("material").textContent = "Original";
+    const custom =
+      start !== source.positions[position] || quote !== source.phrase;
+    button("match").hidden = !custom;
+    element("material").textContent = custom ? "Selected passage" : "Original";
     element("citation").hidden = false;
     element("occurrences").hidden = source.positions.length < 2;
     const active = document.activeElement;
@@ -541,8 +580,8 @@ class Library {
       source.info + "\nVersion " + source.locator.versionId;
     const passage = document.createElement("p");
     const mark = document.createElement("mark");
-    mark.textContent = source.phrase;
-    passage.append(before, mark, source.text.slice(at + source.phrase.length));
+    mark.textContent = quote;
+    passage.append(before, mark, source.text.slice(end));
     article.replaceChildren(metadata, heading, passage);
     article.scrollTop = 0;
     const scroll =
