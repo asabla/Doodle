@@ -468,3 +468,63 @@ test(
     assert.deepEqual(errors, []);
   },
 );
+
+test(
+  "draw with the pointer and keyboard at zoom, cancel and undo entire gestures",
+  { timeout: 45000 },
+  async (t) => {
+    const { page, read, saved, click, errors, login } = await openBoard(t, []);
+    const tool = page.getByLabel("Drawing tool");
+    const box = await page.locator("#surface").boundingBox();
+    await click("Zoom in");
+    await tool.selectOption("stroke");
+    const x = Math.floor(box.x + box.width / 2) - 240;
+    const y = Math.floor(box.y + box.height / 2) - 120;
+    await dragBetween(page, x, y, 120, 72, true);
+    assert.equal(read().items.length, 0);
+    await tool.selectOption("stroke");
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 72, y + 96, { steps: 10 });
+    await page.mouse.move(x + 168, y, { steps: 10 });
+    await page.mouse.up();
+    await saved(2);
+    const stroke = read().items[0];
+    assert.equal(stroke.kind, "stroke");
+    assert.equal(stroke.width, 140);
+    assert.equal(stroke.height, 80);
+    assert.ok(stroke.x < 0 && stroke.y < 0);
+    assert.ok(stroke.points.length >= 3);
+    await tool.selectOption("ellipse");
+    await page.keyboard.press("Space");
+    for (const key of [
+      "ArrowRight",
+      "ArrowRight",
+      "ArrowRight",
+      "ArrowDown",
+      "ArrowDown",
+    ]) {
+      await page.keyboard.press("Shift+" + key);
+    }
+    await page.keyboard.press("Enter");
+    await saved(3);
+    const shape = read().items[1];
+    assert.equal(shape.shape, "ellipse");
+    assert.equal(shape.width, 100);
+    await tool.selectOption("diamond");
+    await dragBetween(page, x + 100, y + 240, -144, -84);
+    await saved(4);
+    assert.equal(read().items[2].shape, "diamond");
+    await click("Undo");
+    await saved(5);
+    assert.deepEqual(read().items, [stroke, shape]);
+    await click("Redo");
+    await saved(6);
+    await login();
+    await click("Canvases");
+    await saved(6);
+    assert.equal(await page.locator(".shape").count(), 2);
+    assert.deepEqual(read().items[0], stroke);
+    assert.deepEqual(errors, []);
+  },
+);

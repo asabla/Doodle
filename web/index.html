@@ -227,6 +227,13 @@
         <button type="button" aria-pressed="false" id="draw-frame">
           Draw section
         </button>
+        <select id="sketch-tool" aria-label="Drawing tool">
+          <option value="">Draw…</option>
+          <option value="stroke">Freehand</option>
+          <option value="rectangle">Rectangle</option>
+          <option value="ellipse">Ellipse</option>
+          <option value="diamond">Diamond</option>
+        </select>
         <button id="connect" type="button" aria-pressed="false">Connect</button>
         <span class="rule"></span>
         <button id="undo" type="button">Undo</button>
@@ -246,6 +253,13 @@
           <div id="grip" hidden title="Drag to resize"></div>
           <div id="empty-board"></div>
         </section>
+        <div
+          id="sketch"
+          role="group"
+          aria-label="Drawing area. Use arrows to move, Space to place a point and Enter to save. Escape cancels."
+          tabindex="0"
+          hidden
+        ></div>
         <div id="camera">
           <button type="button" id="smaller" aria-label="Zoom out">−</button>
           <button type="button" id="scale" aria-label="Reset zoom">100%</button>

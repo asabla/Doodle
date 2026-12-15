@@ -89,3 +89,11 @@ For example, this placement draws a check mark inside a section.
 ```json
 {"id":"tick","kind":"stroke","parent":"ship","x":-120,"y":32,"width":80,"height":60,"points":[{"x":0,"y":4500},{"x":3200,"y":10000},{"x":10000,"y":0}]}
 ```
+
+## Draw on a board
+
+Use **Draw…** to select Freehand, Rectangle, Ellipse or Diamond. Drag on the board and release to save one placement. The tool returns to selection after the gesture. Press Escape before releasing to cancel. A cancelled pointer also clears the preview.
+
+With the keyboard, use the arrows to position the cursor. Hold Shift for larger steps. Press Space to start, move to the next position and press Enter to finish. For a freehand path, press Space at each intermediate point.
+
+Select a stroke near its line. Use its size handle, section control or connectors as for other placements. Shapes have a minimum size of 48 units per side. Long strokes are sampled less densely to keep the endpoints and stay within the point limit. Undo removes the whole gesture.

@@ -4,7 +4,7 @@ import {
   labelPositions,
   describeEnds,
 } from "./connections.js";
-import { renderInk } from "./ink.js";
+import { Sketch, renderInk } from "./ink.js";
 import { element, input } from "./reader.js";
 import {
   array,
@@ -158,6 +158,7 @@ class Studio {
   /** @type {{id:string,end:"from"|"to"}|undefined} */ replacement;
   surface = element("surface");
   world = element("world");
+  sketch = new Sketch(element("sketch"));
   /** @param {string} token @param {string} project @param {Session} session */
   constructor(token, project, session) {
     this.token = token;
@@ -212,6 +213,7 @@ class Studio {
     );
     this.actions(options);
     this.gestures(options);
+    this.drawingTools(options);
     this.session.signal.addEventListener("abort", () => this.close());
   }
 
@@ -253,6 +255,46 @@ class Studio {
     for (const [id, action] of Object.entries(controls)) {
       button(id).addEventListener("click", action, options);
     }
+  }
+
+  /** @param {{signal:AbortSignal}} options */
+  drawingTools(options) {
+    const menu = select("sketch-tool");
+    menu.addEventListener(
+      "change",
+      () => {
+        const tool = menu.value;
+        this.drawMode(false);
+        this.stopConnecting();
+        this.controls();
+        if (!tool || this.blocked()) {
+          this.saved();
+          return;
+        }
+        menu.value = tool;
+        this.sketch.begin(tool, this.camera);
+        status(
+          "Drag to draw or use the arrow keys. Space marks a point. Enter saves. Escape cancels.",
+        );
+      },
+      options,
+    );
+    this.sketch.bind(
+      options,
+      (item) => {
+        menu.value = "";
+        this.surface.focus();
+        if (item) {
+          this.change((board) => {
+            board.items.push(item);
+            this.selected = item.id;
+          });
+        } else {
+          this.saved();
+        }
+      },
+      status,
+    );
   }
 
   close() {
@@ -616,6 +658,8 @@ class Studio {
 
   controls() {
     const disabled = this.blocked();
+    select("sketch-tool").disabled =
+      disabled || !this.current || this.current.data.items.length >= 512;
     for (const id of ["new-board", "leave-board", "reload-board"]) {
       button(id).disabled = disabled;
     }
@@ -694,6 +738,8 @@ class Studio {
 
   /** @param {boolean} active */
   drawMode(active) {
+    this.sketch.clear();
+    select("sketch-tool").value = "";
     if (this.drawing && !active && !this.blocked()) {
       this.saved();
     }
@@ -953,13 +999,16 @@ class Studio {
       : { x: 0, y: 0, zoom: 1 };
   }
   fit() {
+    if (this.sketch.active || this.drag) {
+      return;
+    }
     this.camera = this.frame();
     this.transform();
   }
 
   /** @param {number} scale @param {Point} [anchor] */
   zoom(scale, anchor = this.center()) {
-    if (this.drag) {
+    if (this.drag || this.sketch.active) {
       return;
     }
     this.camera = zoomAt(this.camera, anchor, scale);
@@ -984,7 +1033,7 @@ class Studio {
     const board = this.current?.data;
     element("empty-board").hidden = Boolean(board?.items.length);
     element("empty-board").textContent = board
-      ? "Add text or a section, or place material from the reader."
+      ? "Draw, add text or place material from the reader."
       : "Choose New canvas to start a board.";
     element("board-count").textContent = board
       ? board.items.length +
