@@ -240,6 +240,8 @@
           aria-label="Canvas. Drag empty space to pan. Shift and drag to select items. Shift and Space toggles a focused item. Arrow keys move the selection."
         >
           <div id="world"></div>
+          <div id="wire" hidden></div>
+          <div id="port" hidden title="Drag to connect">+</div>
           <div id="marquee" hidden></div>
           <div id="grip" hidden title="Drag to resize"></div>
           <div id="empty-board"></div>
@@ -263,6 +265,8 @@
         <div id="local-actions" hidden>
           <button type="button" id="wrap">Group in section</button>
           <button id="edit-label" type="button">Edit text</button>
+          <button id="new-start" type="button">Change start</button>
+          <button id="new-end" type="button">Change end</button>
           <button id="reverse" type="button">Reverse</button>
           <button id="remove" type="button">Remove</button>
         </div>

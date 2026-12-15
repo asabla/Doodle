@@ -1,8 +1,13 @@
+import {
+  positionLine,
+  segment,
+  labelPositions,
+  describeEnds,
+} from "./connections.js";
 import { element, input } from "./reader.js";
 import {
   array,
   descendants,
-  endpoints,
   fit,
   integer,
   moveGroup,
@@ -21,6 +26,7 @@ import {
   zoomAt,
 } from "./board.js";
 
+/** @typedef {"wire"|"resize"|"box"|"move"|"pan"} Gesture */
 /** @typedef {import("./board.js").Item} Item */
 /** @typedef {import("./board.js").Board} Board */
 /** @typedef {import("./board.js").Camera} Camera */
@@ -133,7 +139,7 @@ class Studio {
   /** @type {Map<string,Preview>} */ previews = new Map();
   /** @type {Camera} */ camera = { x: 0, y: 0, zoom: 1 };
   /** @type {Item|undefined} */ incoming;
-  /** @type {{pointer:number,origin:Point,camera:Camera,data:Board,id:string,moved:boolean,box:boolean,resize:boolean}|undefined} */ drag;
+  /** @type {{pointer:number,origin:Point,camera:Camera,data:Board,id:string,moved:boolean,mode:Gesture}|undefined} */ drag;
   /** @type {AbortController|undefined} */ reads;
   busy = false;
   /** @type {Set<string>} */ selection = new Set();
@@ -148,6 +154,7 @@ class Studio {
   }
   drawing = false;
   connecting = "";
+  /** @type {{id:string,end:"from"|"to"}|undefined} */ replacement;
   surface = element("surface");
   world = element("world");
   /** @param {string} token @param {string} project @param {Session} session */
@@ -226,6 +233,8 @@ class Studio {
       wrap: () => this.wrap(),
       connect: () => this.connect(),
       "edit-label": () => this.editLabel(),
+      "new-start": () => this.reconnect("from"),
+      "new-end": () => this.reconnect("to"),
       reverse: () => this.reverse(),
       remove: () => this.remove(),
       "to-front": () => this.stack(true),
@@ -249,6 +258,7 @@ class Studio {
     this.reads?.abort();
     dialog().close();
     this.drawMode(false);
+    this.clearWire();
     this.token = "";
     this.current = undefined;
     this.pending = undefined;
@@ -297,7 +307,7 @@ class Studio {
     }
     this.drawMode(false);
     this.reads?.abort();
-    this.connecting = "";
+    this.stopConnecting();
     this.incoming = undefined;
     element("studio").hidden = true;
     element("desk").hidden = false;
@@ -357,6 +367,7 @@ class Studio {
       return;
     }
     this.drawMode(false);
+    this.stopConnecting();
     this.busy = true;
     this.controls();
     operation()
@@ -689,7 +700,7 @@ class Studio {
     this.surface.classList.toggle("drawing", active);
     button("draw-frame").setAttribute("aria-pressed", String(active));
     if (active) {
-      this.connecting = "";
+      this.stopConnecting();
       this.controls();
       status("Drag around whole items to group them. Escape cancels.");
       this.surface.focus();
@@ -730,7 +741,7 @@ class Studio {
   connect() {
     this.drawMode(false);
     if (this.connecting) {
-      this.connecting = "";
+      this.stopConnecting();
       this.saved();
     } else {
       this.connecting = this.item()?.id ?? "?";
@@ -743,33 +754,87 @@ class Studio {
     this.controls();
   }
 
+  stopConnecting() {
+    this.connecting = "";
+    this.replacement = undefined;
+  }
+
+  /** @param {"from"|"to"} end */
+  reconnect(end) {
+    const edge = this.edge();
+    if (!edge) {
+      return;
+    }
+    this.drawMode(false);
+    this.replacement = { id: edge.id, end };
+    this.connecting = end === "from" ? edge.to : edge.from;
+    status(
+      end === "from"
+        ? "Select a new start. Escape cancels."
+        : "Select a new end. Escape cancels.",
+    );
+    this.controls();
+    this.surface.focus();
+  }
+
   /** @param {string} id */
   choose(id) {
     if (this.blocked() || !this.current) {
       return;
     }
-    if (this.connecting && this.current.data.items.some((i) => i.id === id)) {
-      if (this.connecting === "?") {
-        this.connecting = this.selected = id;
-        status("Select the destination.");
-      } else if (this.connecting !== id) {
-        const from = this.connecting;
-        this.connecting = "";
-        ask("Connection label", "", (label) =>
-          this.change((board) => {
-            const line = { id: uid(), from, to: id, label };
-            board.edges.push(line);
-            this.selected = line.id;
-          }),
-        );
-        this.controls();
-        return;
+    if (this.connecting) {
+      if (this.current.data.items.some((i) => i.id === id)) {
+        this.endpoint(id);
       }
-    } else {
-      this.selected = id;
+      return;
     }
+    this.selected = id;
     this.decorate();
     this.inspect();
+  }
+
+  /** @param {string} id */
+  endpoint(id) {
+    if (this.connecting === "?") {
+      this.connecting = this.selected = id;
+      this.decorate();
+      this.inspect();
+      status("Select the destination.");
+      return;
+    }
+    if (this.connecting === id) {
+      status("Choose a different item for the other end.");
+      return;
+    }
+    const change = this.replacement;
+    const from = this.connecting;
+    this.stopConnecting();
+    this.controls();
+    this.saved();
+    if (change) {
+      const edge = this.current?.data.edges.find((e) => e.id === change.id);
+      if (edge && edge[change.end] !== id) {
+        this.change((board) => {
+          const line = board.edges.find((e) => e.id === change.id);
+          if (line) {
+            line[change.end] = id;
+          }
+        });
+      }
+      return;
+    }
+    this.link(from, id);
+  }
+
+  /** @param {string} from @param {string} to */
+  link(from, to) {
+    ask("Connection label", "", (label) =>
+      this.change((board) => {
+        const line = { id: uid(), from, to, label };
+        board.edges.push(line);
+        this.selected = line.id;
+      }),
+    );
   }
 
   /** @param {string} id */
@@ -882,6 +947,7 @@ class Studio {
           this.current.data,
           this.surface.clientWidth,
           this.surface.clientHeight,
+          labelPositions(this.current.data),
         )
       : { x: 0, y: 0, zoom: 1 };
   }
@@ -1011,25 +1077,10 @@ class Studio {
     label.className = "edge";
     label.dataset.key = edge.id;
     label.textContent = edge.label || "Connection";
-    this.positionLine(a, b, line, label);
+    label.setAttribute("aria-description", describeEnds(a, b));
+    positionLine(a, b, line, label);
     this.world.append(line, label);
     this.nodes.set(edge.id, label);
-  }
-
-  /** @param {Item} a @param {Item} b @param {HTMLElement} line @param {HTMLElement} label */
-  positionLine(a, b, line, label) {
-    const [start, end] = endpoints(a, b);
-    if (!start || !end) {
-      return;
-    }
-    const dx = end.x - start.x;
-    const dy = end.y - start.y;
-    line.style.left = start.x + "px";
-    line.style.top = start.y + "px";
-    line.style.width = Math.hypot(dx, dy) + "px";
-    line.style.transform = "rotate(" + Math.atan2(dy, dx) + "rad)";
-    label.style.left = (start.x + end.x) / 2 + "px";
-    label.style.top = (start.y + end.y) / 2 + "px";
   }
 
   // Keep the focused DOM node and the previews mounted throughout a drag.
@@ -1053,7 +1104,7 @@ class Studio {
       const from = items.get(edge.from);
       const to = items.get(edge.to);
       if (label && line instanceof HTMLElement && from && to) {
-        this.positionLine(from, to, line, label);
+        positionLine(from, to, line, label);
       }
     }
   }
@@ -1062,8 +1113,12 @@ class Studio {
   placeGrip(item) {
     const grip = element("grip");
     grip.hidden = !item;
+    const port = element("port");
+    port.hidden = !item;
     if (item) {
       const { x, y, zoom } = this.camera;
+      port.style.left = x + (item.x + item.width) * zoom + "px";
+      port.style.top = y + (item.y + item.height / 2) * zoom + "px";
       grip.style.left = x + (item.x + item.width) * zoom + "px";
       grip.style.top = y + (item.y + item.height) * zoom + "px";
     }
@@ -1100,7 +1155,10 @@ class Studio {
     element("local-actions").hidden = !i && !edge && !many;
     element("geometry").hidden = !i;
     button("wrap").hidden = Boolean(edge);
-    button("reverse").hidden = !edge;
+    button("new-start").hidden =
+      button("new-end").hidden =
+      button("reverse").hidden =
+        !edge;
     button("edit-label").hidden = many || Boolean(i && !i.text);
   }
 
@@ -1112,6 +1170,17 @@ class Studio {
         ? i.kind[0]?.toUpperCase() + i.kind.slice(1)
         : "Canvas";
     const detail = element("detail");
+    if (edge) {
+      const ends = this.node(edge.id)?.getAttribute("aria-description");
+      detail.textContent =
+        (edge.label || "Connection") + " · Local to this canvas.";
+      if (ends) {
+        const direction = document.createElement("strong");
+        direction.textContent = ends;
+        element("target").append(direction);
+      }
+      return;
+    }
     if (many) {
       element("detail-title").textContent = this.selection.size + " selected";
       detail.textContent =
@@ -1119,9 +1188,8 @@ class Studio {
       return;
     }
     if (!i || !this.current) {
-      detail.textContent = edge
-        ? (edge.label || "Connection") + " · Local to this canvas."
-        : "Shift-click items or Shift-drag a box to select several. Drag empty space to pan. Use the wheel to zoom.";
+      detail.textContent =
+        "Shift-click items or Shift-drag a box to select several. Drag empty space to pan. Use the wheel to zoom.";
       return;
     }
     detail.textContent =
@@ -1312,12 +1380,17 @@ class Studio {
     }
     e.preventDefault();
     if (this.drawing) {
-      this.capture(e, "", true, false);
+      this.capture(e, "", "box");
+      return;
+    }
+    if (e.target === element("port") && this.item() && !this.connecting) {
+      this.surface.focus();
+      this.capture(e, this.selected, "wire");
       return;
     }
     if (e.target === element("grip") && this.item() && !this.connecting) {
       this.surface.focus();
-      this.capture(e, this.selected, false, true);
+      this.capture(e, this.selected, "resize");
       return;
     }
     this.selectPointer(e);
@@ -1339,11 +1412,11 @@ class Studio {
     if (!box && !this.selection.has(id)) {
       this.choose(id);
     }
-    this.capture(e, id, box, false);
+    this.capture(e, id, box ? "box" : id ? "move" : "pan");
   }
 
-  /** @param {PointerEvent} e @param {string} id @param {boolean} box @param {boolean} resize */
-  capture(e, id, box, resize) {
+  /** @param {PointerEvent} e @param {string} id @param {Gesture} mode */
+  capture(e, id, mode) {
     if (!this.current) {
       return;
     }
@@ -1355,8 +1428,7 @@ class Studio {
       data: this.current.data,
       id,
       moved: false,
-      resize,
-      box,
+      mode,
     };
   }
 
@@ -1373,7 +1445,7 @@ class Studio {
       return;
     }
     drag.moved = true;
-    if (drag.box) {
+    if (drag.mode === "box") {
       const rect = element("marquee");
       rect.hidden = false;
       rect.style.left = Math.min(drag.origin.x, point.x) + "px";
@@ -1382,11 +1454,18 @@ class Studio {
       rect.style.height = Math.abs(y) + "px";
       return;
     }
-    if (drag.resize) {
+    if (drag.mode === "wire") {
+      const wire = element("wire");
+      wire.hidden = false;
+      segment(wire, drag.origin, point);
+      this.dropTarget(e);
+      return;
+    }
+    if (drag.mode === "resize") {
       this.resize(x / drag.camera.zoom, y / drag.camera.zoom);
       return;
     }
-    if (!drag.id) {
+    if (drag.mode === "pan") {
       this.camera = {
         x: drag.camera.x + x,
         y: drag.camera.y + y,
@@ -1439,6 +1518,28 @@ class Studio {
   }
 
   /** @param {PointerEvent} e */
+  dropTarget(e) {
+    this.world.querySelector(".destination")?.classList.remove("destination");
+    const card = document
+      .elementFromPoint(e.clientX, e.clientY)
+      ?.closest(".placement");
+    if (
+      card instanceof HTMLButtonElement &&
+      this.world.contains(card) &&
+      card.dataset.key !== this.selected
+    ) {
+      card.classList.add("destination");
+      return card.dataset.key;
+    }
+    return undefined;
+  }
+
+  clearWire() {
+    element("wire").hidden = true;
+    this.world.querySelector(".destination")?.classList.remove("destination");
+  }
+
+  /** @param {PointerEvent} e */
   finish(e) {
     const drag = this.drag;
     if (!drag || drag.pointer !== e.pointerId || !this.current) {
@@ -1446,24 +1547,20 @@ class Studio {
     }
     this.move(e);
     this.drag = undefined;
-    if (drag.box && drag.moved) {
+    if (drag.mode === "wire") {
+      const to = this.dropTarget(e);
+      this.clearWire();
+      if (drag.moved && to) {
+        this.link(drag.id, to);
+      }
+      return;
+    }
+    if (drag.mode === "box" && drag.moved) {
       element("marquee").hidden = true;
       const a = worldPoint(drag.camera, drag.origin);
       const b = worldPoint(drag.camera, this.point(e));
-      if (this.drawing) {
-        this.drawMode(false);
-        this.saved();
-        const frame = drawFrame(this.current.data, a, b);
-        if (frame) {
-          this.nameFrame(frame);
-        } else {
-          status("Draw a section between 48 and 32,768 units on each side.");
-        }
-        return;
-      }
-      this.selection = enclosed(this.current.data, a, b);
-      this.decorate();
-      this.inspect();
+      this.finishBox(this.current.data, a, b);
+      return;
     }
     if (!drag.moved && drag.id && this.selection.size > 1) {
       this.choose(drag.id);
@@ -1473,12 +1570,31 @@ class Studio {
     }
   }
 
+  /** @param {Board} board @param {Point} a @param {Point} b */
+  finishBox(board, a, b) {
+    if (this.drawing) {
+      this.drawMode(false);
+      this.saved();
+      const frame = drawFrame(board, a, b);
+      if (frame) {
+        this.nameFrame(frame);
+      } else {
+        status("Draw a section between 48 and 32,768 units on each side.");
+      }
+      return;
+    }
+    this.selection = enclosed(board, a, b);
+    this.decorate();
+    this.inspect();
+  }
+
   /** @param {number} pointer */
   cancel(pointer) {
     if (this.drag?.pointer !== pointer) {
       return;
     }
     element("marquee").hidden = true;
+    this.clearWire();
     this.drawMode(false);
     this.camera = this.drag.camera;
     this.drag = undefined;
@@ -1520,26 +1636,30 @@ class Studio {
     return false;
   }
 
+  escape() {
+    this.drawMode(false);
+    if (this.drag) {
+      this.cancel(this.drag.pointer);
+    } else if (!this.connecting && !this.blocked()) {
+      this.choose("");
+    }
+    this.stopConnecting();
+    this.controls();
+    if (!this.blocked()) {
+      this.saved();
+    }
+  }
+
   /** @param {KeyboardEvent} event */
   keyboard(event) {
     if (event.key === "Escape") {
-      this.drawMode(false);
-      if (this.drag) {
-        this.cancel(this.drag.pointer);
-      } else if (!this.connecting && !this.blocked()) {
-        this.choose("");
-      }
-      this.connecting = "";
-      this.controls();
-      if (!this.blocked()) {
-        this.saved();
-      }
+      this.escape();
       return;
     }
     if (this.blocked()) {
       return;
     }
-    if (this.shortcut(event)) {
+    if (this.connecting || this.shortcut(event)) {
       return;
     }
     const id =

@@ -67,3 +67,11 @@ Choose **Draw section**, drag a rectangle and check the number of direct members
 For keyboard access, select items and choose **Group in section**. It wraps selected siblings and their descendants, including nested sections. Items from different parents must first be assigned to the same parent in the side panel. Selecting a section highlights its members.
 
 Drag the square at the lower right of a selected item to resize it, or use **Width**, **Height** and **Apply**. The top left stays fixed. Resizing across another item never changes membership. Escape cancels an active drag.
+
+## Edit a local connection
+
+Select a placement and drag the plus handle on its right edge to another item or section. A dashed outline marks the destination. Release over empty space or press Escape to cancel. You can also choose **Connect**, focus an item with Tab and press Enter to select each endpoint.
+
+Select the line label and choose **Change start** or **Change end**. Select a different placement by pointer or keyboard. Both endpoints must be distinct. A replacement keeps the line ID, direction and label. **Reverse** exchanges the endpoints. Each edit can be undone.
+
+Short lines bend outside the two endpoints to leave room for their label. Routes follow the current geometry and can cross other items. These lines only describe the canvas. They do not create project relationships.

@@ -189,12 +189,18 @@
 }
 .connector {
   position: absolute;
+  pointer-events: none;
+}
+.connector span,
+#wire {
+  position: absolute;
   height: 2px;
   background: var(--accent);
   transform-origin: left center;
   pointer-events: none;
 }
-.connector::after {
+.connector span:last-child::after,
+#wire::after {
   content: "";
   position: absolute;
   top: -4px;
@@ -339,4 +345,33 @@
 #surface.drawing #world button,
 #surface.drawing #grip {
   cursor: crosshair;
+}
+#port {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 21px;
+  height: 21px;
+  line-height: 17px;
+  text-align: center;
+  font-weight: 700;
+  border-radius: 50%;
+  color: var(--paper);
+  background: var(--accent);
+  border: 2px solid var(--paper);
+  cursor: crosshair;
+}
+#world .destination {
+  outline: 3px dashed var(--focus);
+  outline-offset: 3px;
+}
+#surface.drawing #port,
+#studio:has(#connect[aria-pressed="true"]) #port,
+#studio:has(#connect[aria-pressed="true"]) #grip {
+  display: none;
+}
+
+#target strong {
+  display: block;
+  margin-top: 16px;
+  overflow-wrap: anywhere;
 }
