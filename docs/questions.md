@@ -21,3 +21,11 @@ List returns up to 25 active questions, a total count and a record change sequen
 ## Browser approval
 
 An approved question tab sends the same JSON to `POST /api/v1/questions`. Request a code with `POST /api/question-session`. Only `doodle approve-questions OWNER_FILE CODE` grants this tab access to read, create, edit and review questions across the project. It includes note and change metadata reads. It cannot change notes, edit boards or read original files. Other browser approvals cannot use this endpoint. Use `doodle revoke OWNER_FILE` to end access.
+
+## Work in the browser
+
+Choose **Request question access** and approve the displayed code from the CLI. The queue opens on approval. Use **Back to notes** to read notes and **Questions** to return.
+
+Search for a case-sensitive phrase, filter by status and page through the results. Select a row to read the full question and its latest reason. Choose **New question** to add one. Reopen a resolved question before editing its wording. Each change needs a separate confirmation. The queue returns to the first page with the same filters, so the changed question can move out of view.
+
+If the question changed elsewhere, compare your draft with the current revision. Copy any text you need before you discard the draft. If a reply is lost, **Retry save** sends the same action again. **Refresh queue** leaves the editor and checks the current state. Closing the tab or losing access clears unsaved work.

@@ -1,0 +1,151 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { browserProject } from "./browser-project.mjs";
+
+test(
+  "review questions across pages and reconcile a competing edit",
+  { timeout: 45000 },
+  async (t) => {
+    const { browser, command, url, owner } = await browserProject(t, []);
+    const projectId = JSON.parse(command(["status", owner])).id;
+    const request = (fields) =>
+      JSON.parse(
+        command(
+          ["questions", owner],
+          JSON.stringify({ version: 1, projectId, ...fields }),
+        ),
+      );
+    const create = (n) =>
+      request({
+        operation: "create",
+        key: "case-" + n,
+        text: "Which log recorded signal " + n + "?",
+      }).question;
+    const first = create(1);
+    for (let i = 2; i <= 26; i++) {
+      create(i);
+    }
+    const page = await browser.newPage({
+      viewport: { width: 1440, height: 840 },
+    });
+    page.setDefaultTimeout(5000);
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const click = (name) =>
+      page.getByRole("button", { name, exact: true }).click();
+    const desk = page.locator("#question-desk");
+    const rows = page.locator("#q-items button");
+    const field = page.locator("#q-text");
+    const count = (label) => page.getByText(label, { exact: true }).waitFor();
+    await page.goto(url);
+    await click("Request question access");
+    await page.getByText(/approve-questions OWNER_FILE/).waitFor();
+    const code = (await page.locator("#message").innerText()).match(
+      /OWNER_FILE (\w+)/,
+    )[1];
+    command(["approve-questions", owner, code]);
+    await click("Check approval");
+    await count("1–25 of 26");
+    assert.equal(await rows.count(), 25);
+    await click("Next page");
+    await count("26–26 of 26");
+    await rows.first().press("Enter");
+    await click("Defer");
+    await field.fill("Awaiting the bridge log");
+    await field.press("Escape");
+    assert.ok(await desk.isVisible());
+    await click("Confirm · Defer");
+    await count("Saved · deferred · Revision 2");
+    const state = page.getByLabel("Question status");
+    await state.selectOption("deferred");
+    await count("1–1 of 1");
+    await rows.first().click();
+    await count("Reason · Awaiting the bridge log");
+    await click("Resolve");
+    await click("Cancel");
+    await rows.first().click();
+    assert.equal(
+      request({ operation: "read", id: first.id }).question.state,
+      "deferred",
+    );
+    await click("Resolve");
+    await field.fill("Time verified");
+    const attempts = [];
+    await page.route(
+      "**/api/v1/questions",
+      async (route) => {
+        const body = route.request().postDataJSON();
+        attempts.push(body);
+        if (attempts.length === 1) {
+          await route.fetch();
+          await route.abort();
+          return;
+        }
+        await route.continue();
+      },
+      { times: 2 },
+    );
+    await click("Confirm · Resolve");
+    await click("Retry save");
+    await count("Saved · resolved · Revision 3");
+    assert.deepEqual(attempts[0], attempts[1]);
+    assert.equal(await rows.count(), 0);
+    await state.selectOption("resolved");
+    await rows.first().click();
+    assert.equal(
+      await page.getByRole("button", { name: "Edit question" }).count(),
+      0,
+    );
+    await click("Reopen");
+    await click("Confirm · Reopen");
+    await count("Saved · reopened · Revision 4");
+    await state.selectOption("reopened");
+    await rows.first().click();
+    await click("Edit question");
+    await field.fill("Draft wording");
+    request({
+      operation: "edit",
+      key: "other",
+      id: first.id,
+      expectedRevision: 4,
+      text: "Revised in CLI",
+    });
+    await click("Save question");
+    await page.getByText(/Current revision 5/).waitFor();
+    assert.equal(await field.inputValue(), "Draft wording");
+    assert.ok(
+      (await page.locator("#q-conflict").textContent()).includes(
+        "Revised in CLI",
+      ),
+    );
+    await click("Discard draft");
+    await rows.first().click();
+    await click("New question");
+    await field.fill("Who signed the log?");
+    await click("Save question");
+    await count("Saved · open · Revision 1");
+    await state.selectOption("");
+    await count("1–25 of 27");
+    create(28);
+    await click("Next page");
+    await count("1–25 of 28");
+    await page.getByText(/Records changed/).waitFor();
+    await page.getByLabel("Question order").selectOption("oldest");
+    await rows.filter({ hasText: "signal 2?" }).waitFor();
+    await page.getByLabel("Filter question text").fill("Who signed");
+    await click("Search");
+    await count("1–1 of 1");
+    await rows.first().click();
+    await count("Who signed the log?");
+    await click("Back to notes");
+    await click("Questions");
+    await rows.first().click();
+    command(["revoke", owner]);
+    await click("Search");
+    await desk.waitFor({ state: "hidden" });
+    assert.equal(await rows.count(), 0);
+    assert.equal(await field.inputValue(), "");
+    assert.equal(await page.locator("#q-filter").inputValue(), "");
+    assert.deepEqual(errors, []);
+  },
+);

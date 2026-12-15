@@ -30,6 +30,7 @@
         <button type="button" id="boards" hidden>Canvases</button>
         <button type="button" id="explore" hidden>Search project</button>
         <button type="button" id="back" hidden>Back to notes</button>
+        <button type="button" id="questions-open" hidden>Questions</button>
         <button type="button" id="commands">
           Commands <kbd>⌘ / Ctrl K</kbd>
         </button>
@@ -49,6 +50,13 @@
         </p>
         <button type="button" id="request">Request code</button>
         <button type="button" id="notes">Request note access</button>
+        <p>
+          Question access includes note reads and permission to create, edit and
+          review all project questions. Start with <code>--records</code>.
+        </p>
+        <button type="button" id="question-access">
+          Request question access
+        </button>
         <p>
           Library access includes notes, project search and full original text,
           including earlier versions. Start with
@@ -394,6 +402,67 @@
         ><span id="board-count"></span>
       </footer>
     </main>
+    <dialog id="question-desk" aria-labelledby="questions-title">
+      <div class="q-top">
+        <h2 id="questions-title">Research questions</h2>
+        <button id="q-back" type="button">Back to notes</button>
+      </div>
+      <div class="q-layout">
+        <section id="q-browser" aria-label="Question queue">
+          <form id="q-filters" autocomplete="off">
+            <div class="q-controls">
+              <input
+                id="q-filter"
+                type="search"
+                aria-label="Filter question text"
+                placeholder="Find text (case-sensitive)"
+              />
+              <button type="submit">Search</button>
+            </div>
+            <div class="q-controls">
+              <select id="q-state" aria-label="Question status">
+                <option value="">All statuses</option>
+                <option value="open">Open</option>
+                <option value="deferred">Deferred</option>
+                <option value="resolved">Resolved</option>
+                <option value="reopened">Reopened</option>
+              </select>
+              <select id="q-order" aria-label="Question order">
+                <option value="newest">Latest change first</option>
+                <option value="oldest">Oldest change first</option>
+              </select>
+            </div>
+          </form>
+          <div class="q-controls">
+            <span id="q-count" aria-live="polite"></span
+            ><button id="q-new" type="button">New question</button>
+          </div>
+          <div id="q-items"></div>
+          <div class="q-controls">
+            <button type="button" id="q-prev">Previous page</button>
+            <button type="button" id="q-next">Next page</button>
+          </div>
+        </section>
+        <section class="q-review" aria-label="Review question">
+          <p id="q-alert" aria-live="polite"></p>
+          <div id="q-current" hidden>
+            <div id="q-meta"></div>
+            <h3 id="q-heading" tabindex="-1">Question</h3>
+            <p id="q-reason"></p>
+            <div class="q-buttons" id="q-actions"></div>
+          </div>
+          <form id="q-editor" hidden autocomplete="off">
+            <label for="q-text" id="q-label">Question</label>
+            <textarea id="q-text" rows="6"></textarea>
+            <p id="q-conflict"></p>
+            <div class="q-buttons">
+              <button id="q-save" type="submit">Save question</button>
+              <button id="q-discard" type="button">Cancel</button>
+            </div>
+          </form>
+        </section>
+      </div>
+    </dialog>
     <dialog id="pick" aria-labelledby="pick-title">
       <h2 id="pick-title">Select a passage from the original</h2>
       <p id="pick-help">

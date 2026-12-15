@@ -158,7 +158,7 @@ installed-browser: build
 	node --test tools/offline.test.mjs
 
 library-browser: build
-	node --test --test-concurrency=1 tools/library.test.mjs tools/canvas.test.mjs
+	node --test --test-concurrency=1 tools/library.test.mjs tools/canvas.test.mjs tools/questions.test.mjs
 
 verify: verify-go verify-web verify-integration
 

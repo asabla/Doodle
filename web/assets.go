@@ -10,6 +10,7 @@ import (
 func Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /{$}", asset("index.html", "text/html; charset=utf-8"))
 	mux.HandleFunc("GET /style.css", asset("style.css", "text/css; charset=utf-8"))
+	mux.HandleFunc("GET /questions.js", asset("questions.js", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET /app.js", asset("app.js", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET /canvas.js", asset("canvas.js", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET /backlinks.js", asset("backlinks.js", "text/javascript; charset=utf-8"))
