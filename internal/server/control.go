@@ -130,6 +130,11 @@ func (c *control) handler(a *access) http.Handler {
 		w.Header().Set("Connection", "close")
 		w.Header().Set("Cache-Control", "no-store")
 
+		if r.Method == http.MethodPost && r.URL.Path == searchPath && a.project.Search != nil {
+			c.search(a, w, r)
+			return
+		}
+
 		if r.Method == http.MethodPost && r.URL.Path == importPath && a.project.Imports != nil {
 			c.receive(a, w, r)
 			return

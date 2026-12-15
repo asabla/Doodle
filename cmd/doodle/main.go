@@ -14,7 +14,7 @@ import (
 	"github.com/asabla/Doodle/internal/server"
 )
 
-const usage = "usage: doodle version | licenses | serve [--port 0] [--project DIR [--create TITLE] [--restricted] [--headless] [--records] [--imports]] | status OWNER_FILE | approve OWNER_FILE CODE | approve-records OWNER_FILE CODE | revoke OWNER_FILE | config show|reset|revoke\n" + recordUsage + "\n" + importUsage
+const usage = "usage: doodle version | licenses | serve [--port 0] [--project DIR [--create TITLE] [--restricted] [--headless] [--records] [--imports] [--search]] | status OWNER_FILE | approve OWNER_FILE CODE | approve-records OWNER_FILE CODE | revoke OWNER_FILE | config show|reset|revoke\n" + recordUsage + "\n" + importUsage + "\n" + searchUsage
 
 //go:embed NOTICES.txt
 var notices string
@@ -25,7 +25,7 @@ func main() {
 	if err := run(os.Args[1:], os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 
-		if errors.Is(err, errRejected) {
+		if errors.Is(err, errRejected) || errors.Is(err, errIncomplete) {
 			os.Exit(2)
 		}
 
@@ -66,6 +66,8 @@ func run(args []string, out io.Writer) error {
 		return recordCommand(args, os.Stdin, out)
 	case "preview", "add":
 		return ingest(args, os.Stdin, out)
+	case "search":
+		return search(args, os.Stdin, out)
 	case "config":
 		return config(args[1:], out)
 	case "serve":
@@ -86,6 +88,7 @@ func serve(args []string, out io.Writer) error {
 	flags.BoolVar(&project.headless, "headless", false, "Allow project access only over the private CLI connection")
 	flags.BoolVar(&project.records, "records", false, "Enable owner note mutations and project change reads")
 	flags.BoolVar(&project.imports, "imports", false, "Accept file uploads from the owner CLI")
+	flags.BoolVar(&project.search, "search", false, "Enable local owner search of notes, questions and original text")
 	port := flags.Int("port", 0, "Loopback port. Zero selects an available port.")
 
 	if err := flags.Parse(args); err != nil {

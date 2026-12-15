@@ -329,3 +329,59 @@ test(
     await second.stop();
   },
 );
+
+test(
+  "owner search identifies the original version and reports missing coverage",
+  { timeout: 20000 },
+  async (t) => {
+    const opts = await workspace(t);
+    const binary = join(opts.cwd, "doodle");
+    await copyFile("bin/doodle", binary);
+    const service = await start(
+      t,
+      binary,
+      opts,
+      "--create",
+      "Search",
+      "--imports",
+      "--search",
+      "--records",
+      "--headless",
+    );
+    const { owner } = service;
+    const id = JSON.parse(execFileSync(binary, ["status", owner], opts)).id;
+    function run(args, input, code = 0) {
+      const child = spawnSync(binary, args, {
+        ...opts,
+        input,
+        encoding: "utf8",
+        timeout: 5000,
+      });
+      assert.equal(child.status, code, child.stderr);
+      return JSON.parse(child.stdout);
+    }
+    const receipt = run(["add", owner, id, "a", "-"], "Åsa · 08:42 UTC")
+      .entries[0].receipt;
+    run(["note", owner, id, "n1"], "08:42 UTC");
+    const full = run(["search", owner, id, "--kind", "source"], "08:42");
+    assert.equal(full.matches[0].versionId, receipt.versionId);
+    assert.equal(full.matches[0].startByte, 8);
+    assert.equal(full.matches[0].endByte, 13);
+    assert.equal(full.total, 1);
+    run(["add", owner, id, "b", "-"], "x\u0000y");
+    const partial = run(["search", owner, id, "--limit", "1"], "08:42", 2);
+    assert.equal(partial.total, 2);
+    assert.equal(partial.incomplete, 1);
+    assert.equal(partial.gaps[0].reason, "unsupported");
+    const next = run(
+      ["search", owner, id, "--after", partial.next],
+      "08:42",
+      2,
+    );
+    assert.notEqual(next.matches[0].id, partial.matches[0].id);
+    const absent = run(["search", owner, id, "--rebuild"], "unknown", 2);
+    assert.equal(absent.total, 0);
+    assert.equal(absent.incomplete, 1);
+    await service.stop();
+  },
+);

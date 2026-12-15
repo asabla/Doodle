@@ -10,6 +10,7 @@ import (
 
 // Project is the startup snapshot. Never include a path or a settings file here.
 type Project struct {
+	Search     Searcher `json:"-"`
 	Imports    Importer `json:"-"`
 	InputLimit int64    `json:"-"`
 	Records    Records  `json:"-"`
