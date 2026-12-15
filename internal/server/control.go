@@ -100,6 +100,10 @@ func (c *control) handler(a *access) http.Handler {
 	if a.project.Records != nil {
 		mux.HandleFunc("POST /approve-records/{code}", a.approval(readRecords))
 
+		if !a.project.Headless {
+			mux.HandleFunc("POST /approve-questions/{code}", a.approval(manageQuestions))
+		}
+
 		if a.project.Search != nil && !a.project.Headless {
 			mux.HandleFunc("POST /approve-library/{code}", a.approval(readLibrary))
 		}
@@ -206,6 +210,8 @@ func ownerRequest(ctx context.Context, file, method, path string, body io.Reader
 // under the owner lock would let a slow client block revocation.
 func (c *control) operation(a *access, w http.ResponseWriter, r *http.Request) bool {
 	switch {
+	case r.URL.Path == questionPath && a.project.Records != nil:
+		c.ownerQuestions(a, w, r)
 	case r.URL.Path == canvasPath && a.project.Canvases != nil:
 		c.ownerCanvas(a, w, r)
 	case r.URL.Path == passagePath && a.project.Search != nil:

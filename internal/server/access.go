@@ -30,6 +30,7 @@ type permission uint8
 const (
 	metadataOnly permission = iota
 	readRecords
+	manageQuestions
 	readLibrary
 	editCanvas
 	promoteLinks
@@ -67,6 +68,8 @@ func (a *access) request(w http.ResponseWriter, r *http.Request) {
 	scope := metadataOnly
 
 	switch r.URL.Path {
+	case questionSession:
+		scope = manageQuestions
 	case canvasSession:
 		scope = editCanvas
 	case linkSession:
@@ -83,6 +86,11 @@ func (a *access) request(w http.ResponseWriter, r *http.Request) {
 
 func (a *access) approve(code string) bool { return a.authorize(code, metadataOnly) }
 
+// Every grant that permits writes must match the requested scope exactly.
+func (scope permission) writes() bool {
+	return scope == manageQuestions || scope >= editCanvas
+}
+
 func (a *access) authorize(code string, scope permission) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -91,7 +99,7 @@ func (a *access) authorize(code string, scope permission) bool {
 		return false
 	}
 
-	if (scope >= editCanvas || a.pending.scope >= editCanvas) && scope != a.pending.scope {
+	if (scope.writes() || a.pending.scope.writes()) && scope != a.pending.scope {
 		return false
 	}
 
