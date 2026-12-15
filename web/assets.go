@@ -11,6 +11,7 @@ func Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /{$}", asset("index.html", "text/html; charset=utf-8"))
 	mux.HandleFunc("GET /style.css", asset("style.css", "text/css; charset=utf-8"))
 	mux.HandleFunc("GET /app.js", asset("app.js", "text/javascript; charset=utf-8"))
+	mux.HandleFunc("GET /reader.js", asset("reader.js", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET /status.js", asset("status.js", "text/javascript; charset=utf-8"))
 }
 

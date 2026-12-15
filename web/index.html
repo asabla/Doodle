@@ -8,20 +8,127 @@
     <script type="module" src="/app.js"></script>
   </head>
   <body>
-    <header><strong>Doodle</strong> / Local server</header>
-    <main>
+    <header>
+      <svg
+        width="26"
+        height="26"
+        viewBox="0 0 32 32"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.6"
+        stroke-linecap="round"
+        aria-hidden="true"
+      >
+        <path
+          d="M5 25C-1 14 24 0 26 10S6 31 7 19S20 1 16 15 11 31 28 17"
+        ></path>
+      </svg>
+      <strong>Doodle</strong><span class="slash">/</span>
+      <span id="project">Local server</span>
+      <div id="actions" hidden>
+        <button type="button" id="commands">
+          Commands <kbd>⌘ / Ctrl K</kbd>
+        </button>
+        <button type="button" id="refresh">Refresh notes</button>
+        <button type="button" id="close">Close reader</button>
+      </div>
+    </header>
+    <main id="connection" aria-label="Connection">
       <h1>Local server</h1>
       <p role="status">Checking the connection…</p>
-      <button type="button">Check again</button>
+      <button id="check" type="button">Check again</button>
       <section hidden id="access" aria-labelledby="heading">
         <h2 id="heading">Private project</h2>
         <p>
-          Request a code to view the project title and revision in this tab.
+          Request a code, then approve this tab from your terminal. Note access
+          requires a server started with <code>--records</code>.
         </p>
         <button type="button" id="request">Request code</button>
+        <button type="button" id="notes">Request note access</button>
         <p id="message" aria-live="polite"></p>
         <button type="button" hidden id="inspect">Check approval</button>
       </section>
     </main>
+    <main id="desk" hidden aria-label="Note reader">
+      <aside aria-label="Note explorer">
+        <div class="bar">
+          <h1>Notes</h1>
+          <span id="count"></span>
+        </div>
+        <label class="filter"
+          ><svg
+            aria-hidden="true"
+            width="17"
+            height="17"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+          >
+            <circle cx="8" cy="8" r="5.6"></circle>
+            <path d="M12 12l6 6"></path></svg
+          ><input
+            id="filter"
+            type="search"
+            aria-label="Filter loaded notes"
+            placeholder="Filter loaded notes"
+        /></label>
+        <div
+          id="list"
+          aria-readonly="true"
+          aria-label="Loaded notes"
+          role="grid"
+          aria-colcount="1"
+          tabindex="0"
+        ></div>
+        <button type="button" id="more" hidden>Load more notes</button>
+      </aside>
+      <div
+        id="divider"
+        aria-controls="list"
+        role="separator"
+        aria-label="Note list width"
+        aria-orientation="vertical"
+        aria-valuenow="320"
+        aria-valuemin="220"
+        aria-valuemax="540"
+        tabindex="0"
+      ></div>
+      <div id="readers">
+        <section id="fixed" aria-label="Pinned note" hidden>
+          <div class="bar">
+            <strong>Pinned</strong
+            ><button type="button" id="unpin">Unpin</button>
+          </div>
+          <article tabindex="0" aria-label="Pinned text"></article>
+        </section>
+        <section id="current" aria-label="Selected note">
+          <div class="bar">
+            <strong>Reader</strong
+            ><button type="button" id="pin" hidden>Pin for comparison</button>
+          </div>
+          <article
+            id="selected-text"
+            tabindex="0"
+            aria-label="Selected text"
+          ></article>
+        </section>
+      </div>
+      <footer>
+        <span id="notice" aria-live="polite"></span
+        ><span>Read only · Local project</span>
+      </footer>
+    </main>
+    <dialog id="palette" aria-labelledby="dialog-title">
+      <h2 id="dialog-title">Commands</h2>
+      <input
+        id="find"
+        type="search"
+        aria-label="Find a command"
+        placeholder="Find a command"
+      />
+      <div id="options"></div>
+      <form method="dialog"><button type="submit">Cancel</button></form>
+    </dialog>
   </body>
 </html>

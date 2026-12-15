@@ -108,3 +108,166 @@ test(
     phase = "complete";
   },
 );
+
+test(
+  "compare notes across pages and clear both panes on access loss",
+  { timeout: 20000 },
+  async (t) => {
+    assert.ok(executablePath);
+    const browser = await chromium.launch({ executablePath });
+    t.after(() => browser.close());
+    const page = await browser.newPage({
+      viewport: { width: 1360, height: 800 },
+    });
+    page.setDefaultTimeout(4000);
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const project = {
+      id: "north",
+      title: "North Sound ".repeat(50),
+      revision: 1,
+    };
+    const notes = Array.from({ length: 150 }, (_, i) => ({
+      id: "n" + i,
+      projectId: project.id,
+      revision: 1,
+      text: "Station " + i + "\n<img src=x> from the log",
+    }));
+    let revoked = false;
+    await page.route("**/*", async (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      if (path === "/api/version") {
+        return route.fulfill({ body: "test" });
+      }
+      if (path === "/api/session") {
+        return route.fulfill({
+          json: { code: "A".repeat(26), token: "test-tab" },
+        });
+      }
+      if (path === "/api/project") {
+        return route.fulfill({ json: project });
+      }
+      if (path === "/api/v1") {
+        const body = request.postDataJSON();
+        const offset = body.cursor === null ? 0 : 100;
+        if (
+          revoked ||
+          request.headers().authorization !== "Bearer test-tab" ||
+          body.operation !== "listNotes" ||
+          body.projectId !== project.id ||
+          body.limit !== 100 ||
+          (offset && body.cursor !== "next")
+        ) {
+          return route.fulfill({ status: 403 });
+        }
+        return route.fulfill({
+          json: {
+            kind: "notes",
+            version: 1,
+            items: notes.slice(offset, offset + 100),
+            next: offset ? null : "next",
+          },
+        });
+      }
+      if (
+        [
+          "/app.js",
+          "/status.js",
+          "/reader.js",
+          "/style.css",
+          "/index.html",
+        ].includes(path)
+      ) {
+        return route.fulfill({ path: "web" + path });
+      }
+      return route.abort();
+    });
+    const click = (name) =>
+      page.getByRole("button", { name, exact: true }).click();
+    const press = (key) => page.keyboard.press(key);
+    const focus = (selector) =>
+      page
+        .locator(selector)
+        .evaluate((node) => node === document.activeElement);
+    await page.goto("http://127.0.0.1/index.html?project");
+    await click("Request note access");
+    await click("Check approval");
+    await page.getByText("100 loaded · More available").waitFor();
+    await click("Load more notes");
+    await page.getByText("150 loaded").waitFor();
+    const list = page.getByRole("grid");
+    assert.equal(await list.getAttribute("aria-rowcount"), "150");
+    assert.ok((await list.getByRole("row").count()) < 40);
+
+    await list.focus();
+    await press("End");
+    await page
+      .getByRole("row", { name: "Station 149", selected: true })
+      .waitFor();
+    await click("Pin for comparison");
+    await press("Home");
+    assert.equal(await page.locator("#fixed h2").textContent(), "Station 149");
+    assert.equal(await page.locator("#current h2").textContent(), "Station 0");
+    assert.equal(await page.locator("article img").count(), 0);
+    assert.match(
+      await page.locator("#selected-text p").textContent(),
+      /<img src=x>/,
+    );
+    const divider = page.getByRole("separator");
+    await divider.focus();
+    await press("ArrowRight");
+    assert.equal(await divider.getAttribute("aria-valuenow"), "344");
+    await press("Control+k");
+    await press("Escape");
+    assert.ok(await focus("#divider"));
+    await press("Control+k");
+    await page.locator("#find").fill("filter");
+    await press("Enter");
+    assert.ok(await focus("#filter"));
+    await page.locator("#filter").fill("station 148");
+    await page.locator("#filter").fill("");
+    await page
+      .getByRole("row", { name: "Station 148", selected: true })
+      .waitFor();
+    await page.setViewportSize({ width: 680, height: 400 });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await press("ArrowDown");
+    await press("Enter");
+    assert.ok(await focus("#selected-text"));
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    assert.ok(
+      await page
+        .locator("article")
+        .evaluateAll((nodes) =>
+          nodes.every((node) => node.clientHeight >= 200),
+        ),
+    );
+    assert.ok(
+      await page
+        .locator("#selected-text")
+        .evaluate(
+          (node) => node.getBoundingClientRect().bottom <= innerHeight + 1,
+        ),
+    );
+
+    revoked = true;
+    await click("Refresh notes");
+    await page.getByText(/Could not read notes/).waitFor();
+    assert.ok(await focus("#notes"));
+    assert.equal(
+      await page
+        .locator("article")
+        .allTextContents()
+        .then((values) => values.join("")),
+      "",
+    );
+    assert.equal(await list.count(), 0);
+    assert.doesNotMatch(await page.content(), /Station 149|North Sound/);
+    assert.deepEqual(errors, []);
+  },
+);

@@ -4,5 +4,5 @@ package web
 
 import "embed"
 
-//go:embed index.html app.js status.js style.css
+//go:embed index.html app.js reader.js status.js style.css
 var assets embed.FS
