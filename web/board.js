@@ -167,15 +167,27 @@ export function zoomAt(camera, p, scale) {
   return { zoom, x: p.x - anchor.x * zoom, y: p.y - anchor.y * zoom };
 }
 
-/** @param {Board} board @param {number} width @param {number} height @returns {Camera} */
-export function fit(board, width, height) {
+/** @param {Board} board @param {number} width @param {number} height @param {Point[]} [labels] @returns {Camera} */
+export function fit(board, width, height, labels = []) {
   if (!board.items.length) {
     return { zoom: 1, x: width / 2, y: height / 2 };
   }
-  const left = Math.min(...board.items.map((i) => i.x));
-  const top = Math.min(...board.items.map((i) => i.y));
-  const right = Math.max(...board.items.map((i) => i.x + i.width));
-  const bottom = Math.max(...board.items.map((i) => i.y + i.height));
+  const left = Math.min(
+    ...board.items.map((i) => i.x),
+    ...labels.map((p) => p.x - 90),
+  );
+  const top = Math.min(
+    ...board.items.map((i) => i.y),
+    ...labels.map((p) => p.y - 18),
+  );
+  const right = Math.max(
+    ...board.items.map((i) => i.x + i.width),
+    ...labels.map((p) => p.x + 90),
+  );
+  const bottom = Math.max(
+    ...board.items.map((i) => i.y + i.height),
+    ...labels.map((p) => p.y + 18),
+  );
   const zoom = Math.min(
     1,
     Math.max(1, width - 120) / (right - left),

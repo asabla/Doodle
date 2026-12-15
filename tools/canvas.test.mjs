@@ -358,3 +358,63 @@ test(
     assert.deepEqual(errors, []);
   },
 );
+
+test(
+  "drag a connection, replace either end and restore it from history",
+  { timeout: 45000 },
+  async (t) => {
+    const { page, read, click, saved, label, errors } = await openBoard(t, [
+      card("Station", -300, -50),
+      card("Log", -110, -50),
+      card("Timing", 200, -50, { kind: "section" }),
+    ]);
+    const source = page.locator(".placement").first();
+    const target = page.locator(".placement").nth(1);
+    await source.click();
+    const port = await page.locator("#port").boundingBox();
+    const end = await target.boundingBox();
+    const x = port.x + port.width / 2;
+    const y = port.y + port.height / 2;
+    const drop = (cancel) =>
+      dragBetween(page, x, y, end.x + 40 - x, end.y + 40 - y, cancel);
+    await drop(true);
+    assert.equal(await page.locator("#wire").isVisible(), false);
+    assert.equal(read().edges.length, 0);
+    await drop(false);
+    await label("Same clock?");
+    await saved(2);
+    const edge = read().edges[0];
+    assert.deepEqual([edge.from, edge.to], ["Station", "Log"]);
+    const rect = await page.locator(".edge").boundingBox();
+    assert.ok(rect.y + rect.height < end.y);
+    await click("Change end");
+    await source.click();
+    await page
+      .getByText("Choose a different item for the other end.")
+      .waitFor();
+    await page.keyboard.press("Escape");
+    assert.deepEqual(read().edges, [edge]);
+    await click("Change end");
+    await page.locator(".section").focus();
+    await page.keyboard.press("Enter");
+    await saved(3);
+    assert.deepEqual(read().edges, [{ ...edge, to: "Timing" }]);
+    assert.equal(
+      await page.locator(".edge").getAttribute("aria-description"),
+      "From Station to Timing",
+    );
+    await click("Change start");
+    await target.click();
+    await saved(4);
+    assert.deepEqual(read().edges, [{ ...edge, from: "Log", to: "Timing" }]);
+    await click("Reverse");
+    await saved(5);
+    assert.deepEqual(read().edges, [{ ...edge, from: "Timing", to: "Log" }]);
+    await click("Undo");
+    await saved(6);
+    await click("Reload");
+    await page.locator(".edge").waitFor();
+    assert.deepEqual(read().edges, [{ ...edge, from: "Log", to: "Timing" }]);
+    assert.deepEqual(errors, []);
+  },
+);
