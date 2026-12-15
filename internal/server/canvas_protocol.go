@@ -4,7 +4,7 @@ import "encoding/json"
 
 func decodeCanvas(data []byte, project string) (canvasCommand, bool) {
 	var c canvasCommand
-	if !validUnicode(data) || json.Unmarshal(data, &c) != nil || c.Version != 1 || c.Project != project {
+	if !validUnicode(data) || json.Unmarshal(data, &c) != nil || c.Version != 1 || c.Project != project || !c.validAfter() {
 		return c, false
 	}
 
@@ -15,12 +15,14 @@ func (c canvasCommand) validFields(data []byte) bool {
 	f := names(data)
 
 	switch c.Operation {
+	case "placements":
+		return c.validPlacementQuery(data, f)
 	case "promote":
 		return f.exact("version", "operation", "projectId", "id", "key", "expectedRevision", "edgeId", "fromId", "toId", "predicate") && c.promotion("owner").Validate() == nil
 	case "backlinks":
-		return f.exact("version", "operation", "projectId", "id", "after") && identifier.MatchString(c.ID) && c.validAfter()
+		return f.exact("version", "operation", "projectId", "id", "after") && identifier.MatchString(c.ID)
 	case "list":
-		return f.exact("version", "operation", "projectId", "after") && c.validAfter()
+		return f.exact("version", "operation", "projectId", "after")
 	case "load":
 		return f.exact("version", "operation", "projectId", "id", "revision") && identifier.MatchString(c.ID) && c.Revision >= 0 && c.Revision <= maxRevision
 	case "save":
@@ -86,19 +88,33 @@ func placementFields(raw []byte, kind, project string) bool {
 	case "passage":
 		field = "locator"
 
-		var item struct {
-			Locator json.RawMessage `json:"locator"`
-		}
-		if json.Unmarshal(raw, &item) != nil {
-			return false
-		}
-
-		if _, ok := locator(item.Locator, project); !ok {
+		if !validNestedLocator(raw, project) {
 			return false
 		}
 	}
 
 	return f.exact("id", "kind", "x", "y", "width", "height", field)
+}
+
+func validNestedLocator(data []byte, project string) bool {
+	var item struct {
+		Locator json.RawMessage `json:"locator"`
+	}
+	if json.Unmarshal(data, &item) != nil {
+		return false
+	}
+
+	_, ok := locator(item.Locator, project)
+
+	return ok
+}
+
+func (c canvasCommand) validPlacementQuery(data []byte, f fields) bool {
+	if f.exact("version", "operation", "projectId", "after", "noteId") {
+		return identifier.MatchString(c.NoteID)
+	}
+
+	return f.exact("version", "operation", "projectId", "after", "locator") && validNestedLocator(data, c.Project)
 }
 
 func pointFields(raw []byte) bool {
