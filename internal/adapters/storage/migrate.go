@@ -30,7 +30,10 @@ var addCitations string
 //go:embed migrations/000006_jobs.sql
 var addJobs string
 
-var steps = []string{createProject, addRevision, addRecords, addAssets, addCitations, addJobs}
+//go:embed migrations/000007_canvases.sql
+var addCanvases string
+
+var steps = []string{createProject, addRevision, addRecords, addAssets, addCitations, addJobs, addCanvases}
 
 // checkpoint lets the crash test stop the actual process between writes.
 type checkpoint func(string)
@@ -104,31 +107,27 @@ func validate(q query, version int) error {
 }
 
 func validateTables(q query, version int) error {
-	if version >= 3 {
-		var tables int
-		if err := q.QueryRow("SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('research_records','research_changes')").Scan(&tables); err != nil || tables != 2 {
-			return errors.New("incomplete research schema")
+	// Check only tables introduced by formats present in this database.
+	for _, group := range []struct {
+		format int
+		label  string
+		names  []string
+	}{
+		{3, "research", []string{"research_records", "research_changes"}},
+		{4, "asset", []string{"asset_versions", "asset_inputs"}},
+		{5, "citations", []string{"citation_history"}},
+		{6, "jobs", []string{"jobs", "job_events", "job_chunks"}},
+		{7, "canvas", []string{"canvas_revisions"}},
+	} {
+		if version < group.format {
+			break
 		}
-	}
 
-	if version >= 4 {
-		var tables int
-		if err := q.QueryRow("SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('asset_versions','asset_inputs')").Scan(&tables); err != nil || tables != 2 {
-			return errors.New("incomplete asset schema")
-		}
-	}
-
-	if version >= 5 {
-		var tables int
-		if err := q.QueryRow("SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('citation_history')").Scan(&tables); err != nil || tables != 1 {
-			return errors.New("incomplete citations schema")
-		}
-	}
-
-	if version >= 6 {
-		var tables int
-		if err := q.QueryRow("SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('jobs','job_events','job_chunks')").Scan(&tables); err != nil || tables != 3 {
-			return errors.New("incomplete jobs schema")
+		for _, name := range group.names {
+			var present int
+			if err := q.QueryRow("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?", name).Scan(&present); err != nil {
+				return fmt.Errorf("incomplete %s schema", group.label)
+			}
 		}
 	}
 

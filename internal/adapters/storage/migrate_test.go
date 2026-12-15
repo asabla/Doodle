@@ -110,7 +110,7 @@ func TestProcessLock(t *testing.T) {
 }
 
 func TestInterruptedMigration(t *testing.T) {
-	for _, at := range []string{"backup-create", "backup-copy", "backup-sync", "backup-link", "backup-unlink", "backup-ready", "schema-2", "version-2", "schema-3", "version-3", "schema-4", "version-4", "schema-5", "version-5", "schema-6", "version-6", "commit"} {
+	for _, at := range []string{"backup-create", "backup-copy", "backup-sync", "backup-link", "backup-unlink", "backup-ready", "schema-2", "version-2", "schema-3", "version-3", "schema-4", "version-4", "schema-5", "version-5", "schema-6", "version-6", "schema-7", "version-7", "commit"} {
 		t.Run(at, func(t *testing.T) {
 			dir := fixture(t)
 			path := filepath.Join(dir, database)
@@ -283,5 +283,9 @@ func checkTables(t *testing.T, db query, format int) {
 
 	if err := db.QueryRow("SELECT count(*) FROM sqlite_schema WHERE name IN ('jobs','job_events','job_chunks')").Scan(&tables); err != nil || tables != map[bool]int{false: 0, true: 3}[format >= 6] {
 		t.Fatal("unexpected jobs table count", tables, err)
+	}
+
+	if err := db.QueryRow("SELECT count(*) FROM sqlite_schema WHERE name='canvas_revisions'").Scan(&tables); err != nil || tables != map[bool]int{false: 0, true: 1}[format >= 7] {
+		t.Fatal("unexpected canvas table count", tables, err)
 	}
 }
