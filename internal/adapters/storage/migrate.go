@@ -33,7 +33,10 @@ var addJobs string
 //go:embed migrations/000007_canvases.sql
 var addCanvases string
 
-var steps = []string{createProject, addRevision, addRecords, addAssets, addCitations, addJobs, addCanvases}
+//go:embed migrations/000008_drawings.sql
+var addDrawings string
+
+var steps = []string{createProject, addRevision, addRecords, addAssets, addCitations, addJobs, addCanvases, addDrawings}
 
 // checkpoint lets the crash test stop the actual process between writes.
 type checkpoint func(string)

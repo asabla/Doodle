@@ -75,3 +75,17 @@ Select a placement and drag the plus handle on its right edge to another item or
 Select the line label and choose **Change start** or **Change end**. Select a different placement by pointer or keyboard. Both endpoints must be distinct. A replacement keeps the line ID, direction and label. **Reverse** exchanges the endpoints. Each edit can be undone.
 
 Short lines bend outside the two endpoints to leave room for their label. Routes follow the current geometry and can cross other items. These lines only describe the canvas. They do not create project relationships.
+
+## Drawing placements
+
+Format 8 adds two placement kinds. On the first writable open, Doodle creates a metadata backup and advances the project version. Migration 000008 checks the existing columns. It leaves board documents, digests and retry keys unchanged. Older builds refuse to open format 8, even for projects without drawings.
+
+- A shape uses kind `shape` and field `shape` with value `rectangle`, `ellipse` or `diamond`.
+- A stroke uses kind `stroke` and field `points` with 2 to 2,048 ordered objects. Each contains exactly `x` and `y`, integers from 0 to 10,000. Adjacent samples must differ. Coordinates are fractions of the placement width and height in ten-thousandths, measured from its top left. Moving or resizing changes only the box.
+- Both kinds accept the usual ID, geometry and optional parent. They can be connector endpoints. A drawing contains no note, text or source reference. The existing document and request limits still apply.
+
+For example, this placement draws a check mark inside a section.
+
+```json
+{"id":"tick","kind":"stroke","parent":"ship","x":-120,"y":32,"width":80,"height":60,"points":[{"x":0,"y":4500},{"x":3200,"y":10000},{"x":10000,"y":0}]}
+```

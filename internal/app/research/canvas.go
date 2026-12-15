@@ -13,6 +13,13 @@ type Canvas struct {
 	Edges []Connector `json:"edges"`
 }
 
+// InkPoint uses ten-thousandths of a placement's width and height.
+// Moving or resizing the box never rounds or rewrites the sampled path.
+type InkPoint struct {
+	X int `json:"x"`
+	Y int `json:"y"`
+}
+
 type Placement struct {
 	ID      string       `json:"id"`
 	Kind    string       `json:"kind"`
@@ -23,6 +30,8 @@ type Placement struct {
 	Parent  string       `json:"parent,omitempty"`
 	Text    string       `json:"text,omitempty"`
 	Note    string       `json:"noteId,omitempty"`
+	Shape   string       `json:"shape,omitempty"`
+	Points  []InkPoint   `json:"points,omitempty"`
 	Locator *TextLocator `json:"locator,omitempty"`
 }
 
@@ -85,6 +94,18 @@ func (item Placement) valid(project string) bool {
 		return false
 	}
 
+	if item.Kind == "stroke" || item.Kind == "shape" {
+		return item.validDrawing()
+	}
+
+	return item.validContent(project)
+}
+
+func (item Placement) validContent(project string) bool {
+	if item.Points != nil || item.Shape != "" {
+		return false
+	}
+
 	switch item.Kind {
 	case "text", "section":
 		return item.Note == "" && item.Locator == nil && validText(item.Text) && len(item.Text) <= 4096
@@ -95,6 +116,36 @@ func (item Placement) valid(project string) bool {
 	}
 
 	return false
+}
+
+func (item Placement) validDrawing() bool {
+	if item.Note != "" || item.Locator != nil || item.Text != "" {
+		return false
+	}
+
+	if item.Kind == "shape" {
+		return item.Points == nil && (item.Shape == "rectangle" || item.Shape == "ellipse" || item.Shape == "diamond")
+	}
+
+	if item.Shape != "" || len(item.Points) < 2 || len(item.Points) > 2048 {
+		return false
+	}
+
+	return validPath(item.Points)
+}
+
+func validPath(points []InkPoint) bool {
+	for i, p := range points {
+		if p.X < 0 || p.X > 10000 || p.Y < 0 || p.Y > 10000 {
+			return false
+		}
+
+		if i > 0 && points[i-1] == p {
+			return false
+		}
+	}
+
+	return true
 }
 
 func (item Placement) geometry() bool {

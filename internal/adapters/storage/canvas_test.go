@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"crypto/sha256"
 	"errors"
 	"path/filepath"
 	"reflect"
@@ -222,5 +223,92 @@ func TestOnlyOneCanvasWriterWins(t *testing.T) {
 
 	if !errors.Is(a, research.Conflict{Current: 1}) || b != nil {
 		t.Fatal(a, b)
+	}
+}
+
+func TestUpgradeSevenKeepsCanvas(t *testing.T) {
+	p, source, dir := sourceProject(t)
+	note := apply(t, p, newRecord(source.Project, research.Note, "ship"))
+	edit := boardEdit(source.Project, note.Ref.ID)
+	first := research.CanvasRevision{ID: edit.ID, Revision: 1, Document: edit.Document}
+	// Freeze the format 7 bytes independently of the current JSON encoder.
+	// A field-order change would invalidate the existing retry digest.
+	data := []byte(`{"title":"Timeline","items":[{"id":"frame","kind":"section","x":-500,"y":100,"width":500,"height":400,"text":"Ship"},{"id":"card","kind":"note","x":-400,"y":200,"width":200,"height":120,"parent":"frame","noteId":"` + note.Ref.ID + `"},{"id":"clock","kind":"text","x":60,"y":160,"width":180,"height":120,"text":"UTC"}],"edges":[{"id":"link","from":"frame","to":"clock","label":"check time"}]}`)
+
+	digest := sha256.Sum256(data)
+	if _, err := p.db.Exec("INSERT INTO canvas_revisions VALUES('timeline',1,'first','Timeline',?,?)", data, digest[:]); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := p.db.Exec("PRAGMA user_version=7"); err != nil {
+		t.Fatal(err)
+	}
+
+	closeProject(t, p)
+
+	if _, err := Open(dir, true); !errors.Is(err, ErrUpgrade) {
+		t.Fatal(err)
+	}
+
+	upgraded, err := Open(dir, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ref := research.Ref{Project: source.Project, ID: edit.ID}
+	if replay, err := upgraded.SaveCanvas(t.Context(), edit); err != nil || !reflect.DeepEqual(replay, first) {
+		t.Fatal(replay, err)
+	}
+
+	edit.Expected, edit.Key = 1, "draw"
+	edit.Document.Items = append(edit.Document.Items,
+		research.Placement{ID: "line", Kind: "stroke", Parent: "frame", X: -240, Width: 120, Height: 90, Points: []research.InkPoint{{X: 0, Y: 10000}, {X: 10000, Y: 0}}},
+		research.Placement{ID: "shape", Kind: "shape", Width: 90, Height: 90, Shape: "diamond"})
+	edit.Document.Edges = append(edit.Document.Edges, research.Connector{ID: "next", From: "line", To: "shape"})
+
+	second, err := upgraded.SaveCanvas(t.Context(), edit)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	closeProject(t, upgraded)
+
+	next, err := Open(dir, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeProject(t, next)
+
+	for _, want := range []research.CanvasRevision{first, second} {
+		if got, err := next.Canvas(t.Context(), ref, want.Revision); err != nil || !reflect.DeepEqual(got, want) {
+			t.Fatal(got, err)
+		}
+	}
+
+	backups, err := filepath.Glob(filepath.Join(dir, "before-v7-*.sqlite"))
+	if err != nil || len(backups) != 1 {
+		t.Fatal(backups, err)
+	}
+
+	checkCanvasBackup(t, backups[0], edit.ID)
+}
+
+func checkCanvasBackup(t *testing.T, path, id string) {
+	t.Helper()
+
+	db, err := connect(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() { _ = db.Close() }()
+
+	var revision, version int
+	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 7 {
+		t.Fatal(version, err)
+	}
+
+	if err := db.QueryRow("SELECT MAX(revision) FROM canvas_revisions WHERE canvas_id=?", id).Scan(&revision); err != nil || revision != 1 {
+		t.Fatal(revision, err)
 	}
 }

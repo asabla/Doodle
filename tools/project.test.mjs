@@ -685,6 +685,60 @@ test(
     cli(["approve-library", owner, code], "", 1);
     cli(["approve-canvas", owner, code]);
     assert.deepEqual(await post("/api/v1/canvas", token, load), first);
+    const stroke = {
+      id: "mark",
+      kind: "stroke",
+      x: -200,
+      y: 40,
+      width: 120,
+      height: 90,
+      parent: "ship",
+      points: [
+        { x: 0, y: 5000 },
+        { x: 3500, y: 10000 },
+        { x: 10000, y: 0 },
+      ],
+    };
+    const shape = {
+      id: "outline",
+      kind: "shape",
+      shape: "ellipse",
+      x: -100,
+      y: 140,
+      width: 80,
+      height: 70,
+    };
+    const drawing = {
+      ...create,
+      id: "drawing",
+      key: "ink",
+      document: {
+        title: "Mark",
+        items: [frame, stroke, shape],
+        edges: [{ id: "arrow", from: "mark", to: "outline" }],
+      },
+    };
+    const drawn = request(drawing);
+    assert.deepEqual(drawn.document, drawing.document);
+    assert.equal(
+      request(
+        {
+          ...drawing,
+          key: "retry",
+          expectedRevision: 1,
+          document: {
+            ...drawing.document,
+            items: [frame, { ...stroke, points: [{ x: 0, y: 1 }] }, shape],
+          },
+        },
+        2,
+      ).code,
+      "invalidRequest",
+    );
+    assert.deepEqual(
+      await post("/api/v1/canvas", token, { ...load, id: "drawing" }),
+      drawn,
+    );
     const move = {
       ...create,
       expectedRevision: 1,
@@ -722,6 +776,10 @@ test(
     assert.deepEqual(
       cli(["canvas", second.owner], JSON.stringify(load)),
       changed,
+    );
+    assert.deepEqual(
+      cli(["canvas", second.owner], JSON.stringify({ ...load, id: "drawing" })),
+      drawn,
     );
     const missing = await fetch(new URL("/api/canvas-session", second.url), {
       method: "POST",

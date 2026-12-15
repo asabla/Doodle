@@ -110,7 +110,7 @@ func TestProcessLock(t *testing.T) {
 }
 
 func TestInterruptedMigration(t *testing.T) {
-	for _, at := range []string{"backup-create", "backup-copy", "backup-sync", "backup-link", "backup-unlink", "backup-ready", "schema-2", "version-2", "schema-3", "version-3", "schema-4", "version-4", "schema-5", "version-5", "schema-6", "version-6", "schema-7", "version-7", "commit"} {
+	for _, at := range []string{"backup-create", "backup-copy", "backup-sync", "backup-link", "backup-unlink", "backup-ready", "schema-2", "version-2", "schema-3", "version-3", "schema-4", "version-4", "schema-5", "version-5", "schema-6", "version-6", "schema-7", "version-7", "schema-8", "version-8", "commit"} {
 		t.Run(at, func(t *testing.T) {
 			dir := fixture(t)
 			path := filepath.Join(dir, database)

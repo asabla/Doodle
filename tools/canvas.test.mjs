@@ -418,3 +418,53 @@ test(
     assert.deepEqual(errors, []);
   },
 );
+
+test(
+  "select a harness stroke by its path, resize and reopen without changing samples",
+  { timeout: 45000 },
+  async (t) => {
+    const points = [
+      { x: 0, y: 0 },
+      { x: 5000, y: 10000 },
+      { x: 10000, y: 0 },
+    ];
+    const { page, read, saved, click, errors } = await openBoard(t, [
+      {
+        id: "ink",
+        kind: "stroke",
+        x: -225,
+        y: -70,
+        width: 200,
+        height: 140,
+        points,
+      },
+      {
+        id: "symbol",
+        kind: "shape",
+        shape: "diamond",
+        x: 90,
+        y: -70,
+        width: 140,
+        height: 140,
+      },
+    ]);
+    const ink = page.getByRole("button", { name: "Freehand stroke" });
+    const bounds = await ink.boundingBox();
+    await page.mouse.click(bounds.x + 100, bounds.y + 40);
+    assert.equal(await ink.getAttribute("aria-pressed"), "false");
+    await page.mouse.click(bounds.x + 50, bounds.y + 70);
+    assert.equal(await ink.getAttribute("aria-pressed"), "true");
+    await page.locator("#size-w").fill("250");
+    await click("Apply");
+    await saved(2);
+    await click("Reload");
+    await page.locator(".stroke polyline.hit").waitFor();
+    assert.equal(read().items[0].width, 250);
+    assert.deepEqual(read().items[0].points, points);
+    await page.getByRole("button", { name: "diamond" }).click();
+    await page.keyboard.press("ArrowRight");
+    await saved(3);
+    assert.equal(read().items[1].x, 98);
+    assert.deepEqual(errors, []);
+  },
+);

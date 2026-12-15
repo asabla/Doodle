@@ -35,3 +35,31 @@ func TestCanvasRevocationBeforeCommit(t *testing.T) {
 		t.Fatal(w.Code)
 	}
 }
+
+func TestCanvasDrawings(t *testing.T) {
+	const (
+		prefix = `{"version":1,"projectId":"north","operation":"save","id":"map","key":"first","expectedRevision":0,"document":{"title":"Draw","items":[{"id":"a","x":0,"y":0,"width":200,"height":120,`
+		suffix = `}],"edges":[]}}`
+		stroke = `"kind":"stroke","points":[{"x":0,"y":0},`
+	)
+	for _, tc := range []struct {
+		fields string
+		valid  bool
+	}{
+		{`"kind":"shape","shape":"diamond"`, true},
+		{`"kind":"shape","shape":"circle"`, false},
+		{`"kind":"shape","shape":"ellipse","points":[]`, false},
+		{stroke + `{"x":10000,"y":0}]`, true},
+		{stroke + `{"x":10000,"y":0}],"text":""`, false},
+		{stroke + `{"x":1,"x":2,"y":0}]`, false},
+		{stroke + `{"x":1,"Y":0}]`, false},
+		{stroke + `{"x":1,"y":null}]`, false},
+		{stroke + `{"x":1}]`, false},
+		{stroke + `{"x":2,"y":0,"z":0}]`, false},
+		{stroke + `{"x":0.2,"y":0}]`, false},
+	} {
+		if _, ok := decodeCanvas([]byte(prefix+tc.fields+suffix), "north"); ok != tc.valid {
+			t.Error(tc.fields, ok)
+		}
+	}
+}

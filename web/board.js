@@ -1,5 +1,5 @@
 /** @typedef {import("./library.js").Locator} Locator */
-/** @typedef {{id:string,kind:string,x:number,y:number,width:number,height:number,text?:string,parent?:string,locator?:Locator,noteId?:string}} Item */
+/** @typedef {{id:string,kind:string,x:number,y:number,width:number,height:number,text?:string,parent?:string,locator?:Locator,noteId?:string,shape?:string,points?:Point[]}} Item */
 /** @typedef {{id:string,from:string,to:string,label?:string}} Edge */
 /** @typedef {{title:string,items:Item[],edges:Edge[]}} Board */
 /** @typedef {{x:number,y:number,zoom:number}} Camera */
@@ -37,6 +37,33 @@ export function array(value) {
   return value;
 }
 
+/** @param {unknown} value */
+function readPath(value) {
+  const raw = array(value);
+  if (raw.length < 2 || raw.length > 2048) {
+    throw new Error("Invalid stroke length");
+  }
+  /** @type {Point[]} */
+  const points = [];
+  for (const point of raw) {
+    const sample = record(point);
+    const x = integer(sample.x);
+    const y = integer(sample.y);
+    const previous = points.at(-1);
+    if (
+      x < 0 ||
+      x > 10000 ||
+      y < 0 ||
+      y > 10000 ||
+      (previous?.x === x && previous.y === y)
+    ) {
+      throw new Error("Invalid stroke sample");
+    }
+    points.push({ x, y });
+  }
+  return points;
+}
+
 /** @param {unknown} value @param {string} project @returns {Item} */
 function item(value, project) {
   const data = record(value);
@@ -50,6 +77,15 @@ function item(value, project) {
     ...(data.parent !== undefined ? { parent: text(data.parent) } : {}),
   };
   switch (result.kind) {
+    case "stroke":
+      return { ...result, points: readPath(data.points) };
+    case "shape": {
+      const shape = text(data.shape);
+      if (!["ellipse", "rectangle", "diamond"].includes(shape)) {
+        throw new Error("Unsupported shape");
+      }
+      return { ...result, shape };
+    }
     case "section":
     case "text":
       return { ...result, text: text(data.text) };
