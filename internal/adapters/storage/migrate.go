@@ -36,7 +36,10 @@ var addCanvases string
 //go:embed migrations/000008_drawings.sql
 var addDrawings string
 
-var steps = []string{createProject, addRevision, addRecords, addAssets, addCitations, addJobs, addCanvases, addDrawings}
+//go:embed migrations/000009_questions.sql
+var addQuestions string
+
+var steps = []string{createProject, addRevision, addRecords, addAssets, addCitations, addJobs, addCanvases, addDrawings, addQuestions}
 
 // checkpoint lets the crash test stop the actual process between writes.
 type checkpoint func(string)
@@ -104,6 +107,13 @@ func validate(q query, version int) error {
 
 	if id == "" || title == "" || revision < 1 {
 		return errors.New("invalid project identity or revision")
+	}
+
+	if version >= 9 {
+		var n int
+		if err := q.QueryRow("SELECT count(*) FROM pragma_table_info('research_records') WHERE name IN ('question_state','question_reason')").Scan(&n); err != nil || n != 2 {
+			return errors.New("incomplete question schema")
+		}
 	}
 
 	return validateTables(q, version)

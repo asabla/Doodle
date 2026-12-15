@@ -159,7 +159,7 @@ func TestUpgradeSixKeepsNotes(t *testing.T) {
 	p, source, dir := sourceProject(t)
 
 	note := apply(t, p, newRecord(source.Project, research.Note, "note"))
-	if _, err := p.db.Exec("DROP TABLE canvas_revisions; PRAGMA user_version=6"); err != nil {
+	if _, err := p.db.Exec(withoutProgress + "DROP TABLE canvas_revisions; PRAGMA user_version=6"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -193,7 +193,8 @@ func TestUpgradeSixKeepsNotes(t *testing.T) {
 
 	checkTables(t, backup, 6)
 
-	if got, err := lookup(backup, note.Ref); err != nil || got != note {
+	row := backup.QueryRow("SELECT "+baseColumns+",'','' FROM research_records WHERE id=?", note.Ref.ID)
+	if got, err := scanRecord(row, note.Ref.Project); err != nil || got != note {
 		t.Fatal(got, err)
 	}
 }
@@ -240,7 +241,7 @@ func TestUpgradeSevenKeepsCanvas(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := p.db.Exec("PRAGMA user_version=7"); err != nil {
+	if _, err := p.db.Exec(withoutProgress + "PRAGMA user_version=7"); err != nil {
 		t.Fatal(err)
 	}
 

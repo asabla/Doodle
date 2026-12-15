@@ -60,7 +60,7 @@ func transactions(t *testing.T, p *Project) Info {
 	t.Helper()
 
 	first := inspect(t, p)
-	if first.ID == "" || first.Title != "North" || first.Format != 8 || first.Revision != 1 {
+	if first.ID == "" || first.Title != "North" || first.Format != 9 || first.Revision != 1 {
 		t.Fatal(first)
 	}
 
@@ -85,7 +85,7 @@ func transactions(t *testing.T, p *Project) Info {
 		t.Fatal(err)
 	}
 
-	want := Info{ID: first.ID, Title: "South", Revision: 2, Format: 8}
+	want := Info{ID: first.ID, Title: "South", Revision: 2, Format: 9}
 	if got := inspect(t, p); got != want {
 		t.Fatal(got)
 	}

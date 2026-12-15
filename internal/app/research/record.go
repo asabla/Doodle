@@ -41,6 +41,7 @@ type Record struct {
 	From, To Ref
 	Revision int64
 	Archived bool
+	Progress Progress `json:",omitzero"`
 }
 
 type Change struct {
@@ -59,11 +60,16 @@ type Command struct {
 	Kind                  Kind
 	Text                  string
 	From, To              Ref
+	Decision              Progress   `json:",omitzero"`
 	Origin                CanvasLine `json:",omitzero"`
 }
 
 func (c Command) Validate() error {
 	if !token(c.Actor) || !token(c.Key) || !token(c.Target.Project) {
+		return ErrInvalid
+	}
+
+	if c.Operation != "review" && c.Decision != (Progress{}) {
 		return ErrInvalid
 	}
 
@@ -90,6 +96,10 @@ func (c Command) validateExisting() error {
 	switch c.Operation {
 	case "edit":
 		if validText(c.Text) {
+			return nil
+		}
+	case "review":
+		if c.Text == "" && c.Decision.valid() {
 			return nil
 		}
 	case "copy", "archive", "restore":
@@ -154,7 +164,10 @@ func (c Command) Next(current Record, newID string) (Record, error) {
 	}
 
 	if c.Operation == "create" {
-		return Record{Ref: Ref{Project: c.Target.Project, ID: newID}, Kind: c.Kind, Text: c.Text, From: c.From, To: c.To, Revision: 1}, nil
+		created := Record{Ref: Ref{Project: c.Target.Project, ID: newID}, Kind: c.Kind, Text: c.Text, From: c.From, To: c.To, Revision: 1}
+		created.startQuestion()
+
+		return created, nil
 	}
 
 	if current.Ref != c.Target {
@@ -169,8 +182,19 @@ func (c Command) Next(current Record, newID string) (Record, error) {
 		return Record{}, ErrArchived
 	}
 
+	return c.apply(current, newID)
+}
+
+func (c Command) apply(current Record, newID string) (Record, error) {
 	switch c.Operation {
+	case "review":
+		if current.Kind != Question || !current.Progress.allows(c.Decision.State) {
+			return Record{}, ErrInvalid
+		}
+
+		current.Progress = c.Decision
 	case "copy":
+		current.startQuestion()
 		current.Ref.ID = newID
 		current.Revision = 1
 
@@ -184,6 +208,10 @@ func (c Command) Next(current Record, newID string) (Record, error) {
 
 		current.Archived = false
 	case "edit":
+		if current.Kind == Question && current.Progress.State == "resolved" {
+			return Record{}, ErrInvalid
+		}
+
 		current.Text = c.Text
 	}
 
