@@ -8,7 +8,7 @@ import { chromium } from "playwright-core";
 import { executablePath } from "./browser.mjs";
 import { workspace } from "./workspace.mjs";
 
-async function setup(t) {
+async function setup(t, links = false) {
   const opts = await workspace(t);
   const binary = resolve("bin/doodle");
   const cli = (args, input) =>
@@ -70,14 +70,18 @@ async function setup(t) {
     page.getByRole("button", { name, exact: true }).click();
   const saved = (n) =>
     page.getByText("Saved · Revision " + n, { exact: true }).waitFor();
-  async function login() {
+  async function login(includeLinks = links) {
     await page.goto(url);
+    if (includeLinks) {
+      await page.locator("#links").check();
+    }
     await click("Request canvas access");
-    await page.getByText(/approve-canvas OWNER_FILE/).waitFor();
+    const approval = includeLinks ? "approve-links" : "approve-canvas";
+    await page.getByText(approval + " OWNER_FILE").waitFor();
     const code = (await page.locator("#message").innerText()).match(
       /OWNER_FILE (\w+)/,
     )[1];
-    execFileSync(binary, ["approve-canvas", owner, code], opts);
+    execFileSync(binary, [approval, owner, code], opts);
     await click("Check approval");
     await page.locator("#boards").waitFor();
   }
@@ -231,6 +235,112 @@ test(
       retried.document.items.filter((i) => i.text === "Retry once").length,
       1,
     );
+    assert.deepEqual(errors, []);
+  },
+);
+
+test(
+  "review a whole-source relationship and recover a lost reply after promotion",
+  { timeout: 45000 },
+  async (t) => {
+    const { page, load, click, login, saved, call, label, errors } =
+      await setup(t, true);
+    await click("Place note");
+    await click("New canvas");
+    await label("At sea");
+    await saved(1);
+    const id = await page.locator("#board-list").inputValue();
+    await click("Place here");
+    await saved(2);
+    await click("Back to reader");
+    await click("Search project");
+    await page.getByLabel("Exact phrase").fill("Port engine started.");
+    await click("Search");
+    await page.getByRole("button", { name: /vessel-log.txt/ }).click();
+    await click("Place passage");
+    await click("Place here");
+    await saved(3);
+    await click("Connect");
+    await page.locator(".note").click();
+    await label("Check the clock");
+    await saved(4);
+    const original = load(id);
+    const [note, passage] = original.document.items;
+    const backlinks = () =>
+      call({ operation: "backlinks", id: note.noteId, after: "" }).items;
+    await click("Review relationship");
+    assert.match(await page.locator("#link-from").innerText(), /Whole source/);
+    assert.ok(
+      (await page.locator("#link-to").innerText()).includes(note.noteId),
+    );
+    await click("Cancel");
+    assert.deepEqual(backlinks(), []);
+    await click("Review relationship");
+    const field = page.getByLabel("Relationship name");
+    assert.equal(await field.inputValue(), "");
+    await field.fill("å".repeat(129));
+    await click("Create relationship");
+    assert.equal(await page.locator("#predicate:invalid").count(), 1);
+    await field.fill("mentions");
+    await page.route(
+      "**/api/v1/canvas",
+      async (route) => {
+        await route.fetch();
+        await route.abort();
+      },
+      { times: 1 },
+    );
+    await click("Create relationship");
+    await click("Retry relationship");
+    await page.getByText(/Relationship saved/).waitFor();
+    const links = backlinks();
+    assert.equal(links.length, 1);
+    assert.equal(links[0].fromId, passage.locator.id);
+    assert.equal(links[0].predicate, "mentions");
+    assert.deepEqual(load(id), original);
+    await login(false);
+    await click("Canvases");
+    await saved(4);
+    await page.locator(".edge").click();
+    await page
+      .getByText(/request canvas access with relationships enabled/)
+      .waitFor();
+    assert.equal(
+      await page.getByRole("button", { name: "Review relationship" }).count(),
+      0,
+    );
+    await login();
+    await click("Canvases");
+    await saved(4);
+    await page.locator(".edge").click();
+    await click("Review relationship");
+    call({
+      operation: "save",
+      id,
+      key: "newer",
+      expectedRevision: 4,
+      document: { ...original.document, title: "Newer revision" },
+    });
+    await field.fill("stale");
+    await click("Create relationship");
+    await page.getByText(/The board changed/).waitFor();
+    await page.locator("#cancel-link").click();
+    await click("Reload");
+    await saved(5);
+    await page.locator(".edge").click();
+    await click("Remove line");
+    await saved(6);
+    await login();
+    await click("Canvases");
+    await saved(6);
+    await page.locator(".note").click();
+    await click("Show backlinks");
+    await page
+      .locator("#relationships li")
+      .filter({ hasText: "mentions" })
+      .waitFor();
+    assert.deepEqual(backlinks(), links);
+    assert.deepEqual(load(id).document.edges, []);
     assert.deepEqual(errors, []);
   },
 );
@@ -399,6 +509,13 @@ test(
     await page.keyboard.press("Enter");
     await saved(3);
     assert.deepEqual(read().edges, [{ ...edge, to: "Timing" }]);
+    await page
+      .getByText(/Sections, drawings and text stay on this board/)
+      .waitFor();
+    assert.equal(
+      await page.getByRole("button", { name: "Review relationship" }).count(),
+      0,
+    );
     assert.equal(
       await page.locator(".edge").getAttribute("aria-description"),
       "From Station to Timing",

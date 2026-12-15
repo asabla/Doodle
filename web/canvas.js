@@ -4,10 +4,13 @@ import {
   labelPositions,
   describeEnds,
 } from "./connections.js";
+import { Relationships } from "./relationships.js";
 import { Sketch, renderInk } from "./ink.js";
 import { element, input } from "./reader.js";
 import {
   array,
+  CanvasConflict,
+  CanvasRejection,
   descendants,
   fit,
   integer,
@@ -70,9 +73,9 @@ function uid() {
   return crypto.randomUUID();
 }
 
-/** @param {string} token @param {string} project @param {Session} session @param {()=>Locator|undefined} passage */
-export function enableCanvas(token, project, session, passage) {
-  const studio = new Studio(token, project, session);
+/** @param {string} token @param {string} project @param {Session} session @param {()=>Locator|undefined} passage @param {boolean} links */
+export function enableCanvas(token, project, session, passage, links) {
+  const studio = new Studio(token, project, session, links);
   studio.bind(passage);
 }
 
@@ -166,8 +169,11 @@ class Studio {
   surface = element("surface");
   world = element("world");
   sketch = new Sketch(element("sketch"));
-  /** @param {string} token @param {string} project @param {Session} session */
-  constructor(token, project, session) {
+  /** @param {string} token @param {string} project @param {Session} session @param {boolean} links */
+  constructor(token, project, session, links) {
+    this.links = new Relationships(links, session.signal, (fields) =>
+      this.call(fields),
+    );
     this.token = token;
     this.project = project;
     this.session = session;
@@ -313,6 +319,7 @@ class Studio {
 
   close() {
     this.reads?.abort();
+    this.links.clear();
     dialog().close();
     this.drawMode(false);
     this.clearWire();
@@ -411,11 +418,11 @@ class Studio {
     });
     if (data.kind === "error") {
       if (data.code === "conflict") {
-        throw new Error(
+        throw new CanvasConflict(
           "Conflict at revision " + integer(data.currentRevision) + ".",
         );
       }
-      throw new Error("This change was rejected.");
+      throw new CanvasRejection("This change was rejected.");
     }
     if (data.version !== 1 || data.projectId !== this.project) {
       throw new Error("Wrong project");
@@ -438,7 +445,7 @@ class Studio {
           return;
         }
         const reason =
-          error instanceof Error && error.message.startsWith("Conflict")
+          error instanceof CanvasConflict
             ? error.message
             : "Save not confirmed.";
         status(
@@ -726,6 +733,7 @@ class Studio {
     }
     button("reveal-ends").disabled = disabled;
     element("layers").inert = disabled;
+    element("relationships").inert = disabled;
     element("geometry").inert = element("local-actions").inert = disabled;
     this.placementControl();
   }
@@ -1390,6 +1398,14 @@ class Studio {
     const many = this.selection.size > 1;
     element("target").replaceChildren();
     this.describe(i, edge, many);
+    button("remove").textContent = edge ? "Remove line" : "Remove";
+    this.links.show(
+      this.current,
+      i,
+      edge,
+      this.previews,
+      this.view?.redirected.has(this.selected) ?? false,
+    );
     element("layers").hidden = !this.current?.data.items.some(
       (it) => it.kind !== "section" && this.selection.has(it.id),
     );
@@ -1425,7 +1441,8 @@ class Studio {
     if (edge) {
       const ends = this.node(edge.id)?.getAttribute("aria-description");
       detail.textContent =
-        (edge.label || "Connection") + " · Local to this canvas.";
+        (edge.label || "Connection") +
+        " · Local to this canvas. Removing the line keeps project relationships.";
       if (ends) {
         const direction = document.createElement("strong");
         direction.textContent = ends;

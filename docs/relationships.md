@@ -8,6 +8,15 @@ Start the owner service with `--canvases --records`. For browser use, also enabl
 
 A same-origin browser can request a code at `POST /api/link-session`. Run `doodle approve-links OWNER_FILE CODE` only for a trusted tab. This grants **all canvas editor access plus reading project backlinks and creating relationships from saved lines**. The tab can edit a board to connect any two supported records. It cannot change notes or import files. The grant replaces any previous tab, expires in ten minutes and supports revocation. An ordinary editor code only works with `approve-canvas`.
 
+## Review a connection in the browser
+
+1. Select **Include project access to create relationships and read backlinks** before you request canvas access. Use the separate approval command shown in the tab.
+2. Select a line between notes or passages. If a section hides an endpoint, choose **Show endpoints** first.
+3. Choose **Review relationship**. Check the direction and the record IDs. Enter a name such as “quotes”. The local label stays independent. Choose **Create relationship** or **Cancel**.
+4. Select the destination and choose **Show backlinks**. For a passage this lists relationships to the whole source. **Remove line** removes only the drawing. Board undo and redo have no effect on a project relationship.
+
+After a lost reply, choose **Retry relationship** in the open dialog to reuse the original request. If you have closed it, check the destination's backlinks before submitting again.
+
 ## Promote a saved line
 
 Use `doodle canvas OWNER_FILE < request.json` or an approved bearer token with `POST /api/v1/canvas`. Supply a separate predicate of 1 to 256 UTF-8 bytes with visible text. Replace the example IDs with the IDs from the saved canvas.
