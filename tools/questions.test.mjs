@@ -149,3 +149,89 @@ test(
     assert.deepEqual(errors, []);
   },
 );
+
+test(
+  "remember only explicit filters and rerun them after approval",
+  { timeout: 30000 },
+  async (t) => {
+    const { browser, command, url, owner } = await browserProject(t, []);
+    const projectId = JSON.parse(command(["status", owner])).id;
+    function create(key, text) {
+      command(
+        ["questions", owner],
+        JSON.stringify({
+          version: 1,
+          projectId,
+          operation: "create",
+          key,
+          text,
+        }),
+      );
+    }
+    create("first", "Harbour gates?");
+    create("second", "Which officer?");
+    const page = await browser.newPage();
+    page.setDefaultTimeout(5000);
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const click = (name) =>
+      page.getByRole("button", { name, exact: true }).click();
+    async function enter() {
+      await page.goto(url);
+      await click("Request question access");
+      await page.getByText(/approve-questions OWNER_FILE/).waitFor();
+      const code = (await page.locator("#message").innerText()).match(
+        /OWNER_FILE (\w+)/,
+      )[1];
+      command(["approve-questions", owner, code]);
+      await click("Check approval");
+      await page.locator("#q-saved-title").click();
+    }
+    await enter();
+    const store = () => page.evaluate(() => Object.entries(localStorage));
+    const query = page.getByLabel("Filter question text");
+    await query.fill("Harbour");
+    await page.getByLabel("Question status").selectOption("open");
+    await page.getByLabel("Question order").selectOption("oldest");
+    await page.getByLabel("Filter name").fill("Port");
+    assert.deepEqual(await store(), []);
+    await click("Save filter");
+    const [key, value] = (await store())[0];
+    assert.ok(!key.includes(projectId));
+    assert.deepEqual(JSON.parse(value), [
+      { name: "Port", filter: "Harbour", state: "open", order: "oldest" },
+    ]);
+    await page.getByLabel("Filter name").fill("Port");
+    await click("Save filter");
+    await page.getByText("Choose a different name.").waitFor();
+    command(["revoke", owner]);
+    await click("Search");
+    await page.locator("#question-desk").waitFor({ state: "hidden" });
+    assert.equal(await page.locator("#q-choices").textContent(), "");
+    assert.equal(await query.inputValue(), "");
+    create("third", "Harbour clock?");
+    await enter();
+    assert.equal(await query.inputValue(), "");
+    await click("Port");
+    await page.getByText("1–2 of 2").waitFor();
+    assert.equal(await query.inputValue(), "Harbour");
+    assert.equal(await page.getByLabel("Question status").inputValue(), "open");
+    assert.equal(
+      await page.getByLabel("Question order").inputValue(),
+      "oldest",
+    );
+    assert.match(
+      await page.locator("#q-items button").first().innerText(),
+      /Harbour gates/,
+    );
+    await page.locator("#q-saved-title").click();
+    await click("Remove filter Port");
+    assert.deepEqual(await store(), []);
+    await page.evaluate((key) => localStorage.setItem(key, "broken"), key);
+    command(["revoke", owner]);
+    await enter();
+    await page.getByText(/Saved filters unavailable/).waitFor();
+    await page.getByText("1–3 of 3").waitFor();
+    assert.deepEqual(errors, []);
+  },
+);
