@@ -1,3 +1,4 @@
+import { enableFilters } from "./question-filters.js";
 import { element, input } from "./reader.js";
 import { array, record, text, integer } from "./board.js";
 
@@ -60,6 +61,7 @@ export function enableQuestions(token, projectId, session) {
   }
   const queue = new Queue(token, projectId, session, field);
   const options = { signal: session.signal };
+  enableFilters(projectId, session.signal, () => queue.load());
   const open = () => {
     dialog.showModal();
     queue.load();

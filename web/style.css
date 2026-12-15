@@ -747,6 +747,45 @@ dialog form {
   border-right: 1px solid var(--line);
   background: var(--soft);
 }
+.q-search {
+  overflow: auto;
+  max-height: min(390px, 42vh);
+}
+#q-saved {
+  padding: 6px 14px;
+  font-size: 13px;
+}
+#q-saved summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--focus);
+}
+#q-store {
+  padding-top: 8px;
+  text-align: left;
+}
+#q-store p,
+#q-feedback:not(:empty) {
+  margin: 8px 0;
+  color: var(--sub);
+}
+#q-name {
+  min-width: 90px;
+  flex: 1;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  padding: 7px;
+  border-radius: 4px;
+}
+#q-choices .q-buttons {
+  margin-top: 6px;
+}
+#q-choices button:first-child {
+  text-align: left;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
 #q-browser[inert] {
   opacity: 0.65;
 }

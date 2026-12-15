@@ -14,6 +14,12 @@ A single question reply contains `question` with its ID, revision, text, state a
 
 Use a new key for each action. If a reply is lost, retry the same request as the same caller type. An earlier receipt can describe an older revision. For `conflict`, read the current question and reconcile the change before submitting with a new key. Rejected operations return `kind` equal to `error` and CLI exit status 2. Transport errors return status 1.
 
+## Save a browser filter
+
+Set the text, status and order. Open **Saved filters**, enter a unique name and choose **Save filter**. Select a saved name to run a fresh search from page one. Remove a filter with its **Remove** button. Removing a filter leaves the questions unchanged.
+
+Saving is optional. This browser profile keeps up to 20 named filters per project at the same local address and port. The name, search phrase, status and order remain in plain text after revocation or closing the tab. Avoid sensitive phrases on shared profiles. The saved filter contains no results or session credentials. Use the same port when restarting the server to find the filters again.
+
 ## Page through the queue
 
 List returns up to 25 active questions, a total count and a record change sequence. Use an empty state for all statuses. Filter by literal, case-sensitive text in the question, up to 1,024 UTF-8 bytes. Sort by most recent change with `newest` or `oldest`. Advance the offset by the number of items received and reuse the sequence. Start over at zero for a new filter, sort order or `queueChanged` reply. A change to any research record can invalidate the sequence.

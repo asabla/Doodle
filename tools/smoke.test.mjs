@@ -51,6 +51,7 @@ test(
       "",
       "app.js",
       "questions.js",
+      "question-filters.js",
       "canvas.js",
       "board.js",
       "ink.js",
