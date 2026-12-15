@@ -611,3 +611,31 @@ dialog form {
 #citation {
   min-height: 54px;
 }
+
+#pick {
+  width: min(52rem, 94vw);
+}
+#pick-help,
+#pick-error {
+  margin: 8px 0;
+}
+#pick-text {
+  display: block;
+  width: 100%;
+  height: min(50vh, 30rem);
+  padding: 16px;
+  resize: vertical;
+  background: var(--soft);
+  color: var(--ink);
+  font:
+    17px/1.7 Georgia,
+    serif;
+  border: 1px solid var(--line);
+}
+#pick-text:focus-visible {
+  outline: 2px solid var(--focus);
+}
+#pick-apply {
+  color: var(--paper);
+  background: var(--accent);
+}

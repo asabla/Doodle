@@ -540,7 +540,7 @@ function commands(options) {
         event.key.toLowerCase() === "k"
       ) {
         event.preventDefault();
-        if (!dialog.open) {
+        if (!document.querySelector("dialog[open]")) {
           show();
         }
       }

@@ -200,6 +200,8 @@
           ></article>
           <div id="citation" hidden>
             <span id="bytes"></span>
+            <button type="button" id="adjust-passage">Select passage</button>
+            <button type="button" id="match" hidden>Reset to match</button>
             <button type="button" id="place-passage" hidden>
               Place passage
             </button>
@@ -360,6 +362,25 @@
         ><span id="board-count"></span>
       </footer>
     </main>
+    <dialog id="pick" aria-labelledby="pick-title">
+      <h2 id="pick-title">Select a passage from the original</h2>
+      <p id="pick-help">
+        Drag across the text or hold Shift and use the arrow keys. You can
+        include several lines.
+      </p>
+      <textarea
+        id="pick-text"
+        readonly
+        aria-label="Original text"
+        aria-describedby="pick-help"
+        spellcheck="false"
+      ></textarea>
+      <p id="pick-error" role="alert"></p>
+      <form method="dialog">
+        <button type="submit">Cancel</button>
+        <button type="button" id="pick-apply">Use selection</button>
+      </form>
+    </dialog>
     <dialog id="places" aria-labelledby="places-title">
       <h2 id="places-title">Placements</h2>
       <p id="places-message" role="status"></p>

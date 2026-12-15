@@ -61,6 +61,7 @@ test(
       "canvas.css",
       "reader.js",
       "library.js",
+      "passage-picker.js",
       "status.js",
       "style.css",
     ]) {
