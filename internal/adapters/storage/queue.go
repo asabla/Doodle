@@ -2,6 +2,8 @@ package storage
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 
 	"github.com/asabla/Doodle/internal/app/research"
 )
@@ -70,4 +72,77 @@ func (p *Project) Questions(ctx context.Context, project string, q research.Ques
 	}
 
 	return page, rows.Err()
+}
+
+// QuestionHistory starts at an exact revision so a concurrent decision cannot
+// shift the remaining pages. Only active questions expose prior wording.
+func (p *Project) QuestionHistory(ctx context.Context, ref research.Ref, through int64) ([]research.Change, error) {
+	p.lifetime.RLock()
+	defer p.lifetime.RUnlock()
+
+	tx, err := p.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	defer func() { _ = tx.Rollback() }()
+
+	if err := scope(tx, ref.Project); err != nil {
+		return nil, err
+	}
+
+	current, err := lookup(tx, ref)
+	if err != nil {
+		return nil, err
+	}
+
+	if current.Kind != research.Question {
+		return nil, research.ErrMissing
+	}
+
+	if current.Archived {
+		return nil, research.ErrArchived
+	}
+
+	if through < 1 || through > current.Revision {
+		return nil, research.ErrInvalid
+	}
+
+	rows, err := tx.QueryContext(ctx, `SELECT sequence,actor,operation,changed_at,snapshot
+	  FROM research_changes WHERE record_id=? AND revision<=? ORDER BY revision DESC LIMIT 10`, ref.ID, through)
+	if err != nil {
+		return nil, err
+	}
+
+	defer func() { _ = rows.Close() }()
+
+	return readQuestionHistory(rows, ref, through)
+}
+
+func readQuestionHistory(rows *sql.Rows, ref research.Ref, through int64) ([]research.Change, error) {
+	var changes []research.Change
+
+	for rows.Next() {
+		change, err := scanChange(rows)
+		if err != nil {
+			return nil, err
+		}
+
+		r := change.Record
+		if r.Ref != ref || r.Kind != research.Question || r.Revision != through-int64(len(changes)) {
+			return nil, errors.New("inconsistent question history")
+		}
+
+		changes = append(changes, change)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	if int64(len(changes)) != min(through, 10) {
+		return nil, errors.New("incomplete question history")
+	}
+
+	return changes, nil
 }

@@ -18,6 +18,12 @@ Use a new key for each action. If a reply is lost, retry the same request as the
 
 List returns up to 25 active questions, a total count and a record change sequence. Use an empty state for all statuses. Filter by literal, case-sensitive text in the question, up to 1,024 UTF-8 bytes. Sort by most recent change with `newest` or `oldest`. Advance the offset by the number of items received and reuse the sequence. Start over at zero for a new filter, sort order or `queueChanged` reply. A change to any research record can invalidate the sequence.
 
+## Read previous decisions
+
+Use `{"version":1,"operation":"history","projectId":"north","id":"q1","throughRevision":3}` with the ID and revision from a question reply. The result contains up to ten revisions, newest first, including the requested revision. Send `nextRevision` as `throughRevision` to continue. Stop at zero. Changes made after the selected revision stay outside these pages.
+
+Each item gives the complete wording, state and reason at that revision in `question`, plus `archived`, `operation`, UTC time `at` and `actor`. The actor identifies the calling client, not a person. Only an active question can be queried. A restored question includes any previous archive and restore events. The question grant permits reading this history, including earlier wording.
+
 ## Browser approval
 
 An approved question tab sends the same JSON to `POST /api/v1/questions`. Request a code with `POST /api/question-session`. Only `doodle approve-questions OWNER_FILE CODE` grants this tab access to read, create, edit and review questions across the project. It includes note and change metadata reads. It cannot change notes, edit boards or read original files. Other browser approvals cannot use this endpoint. Use `doodle revoke OWNER_FILE` to end access.
