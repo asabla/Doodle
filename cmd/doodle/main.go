@@ -12,7 +12,7 @@ import (
 	"github.com/asabla/Doodle/internal/server"
 )
 
-const usage = "usage: doodle version | doodle serve [--port 0]"
+const usage = "usage: doodle version | doodle serve [--port 0] | doodle config show|reset|revoke"
 
 var version = "dev"
 
@@ -40,6 +40,8 @@ func run(args []string, out io.Writer) error {
 		_, err := fmt.Fprintln(out, "doodle", version)
 
 		return err
+	case "config":
+		return config(args[1:], out)
 	case "serve":
 		return serve(args[1:], out)
 	default:
