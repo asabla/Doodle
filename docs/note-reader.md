@@ -24,3 +24,17 @@ The tab checks access every five seconds while active. Browser scheduling can de
 Open an empty project. Create two notes from the CLI, refresh, pin the first and filter for the second. Compare the displayed IDs and text with the original replies. Change the second note and refresh. Check the new revision. Repeat with a long title, a narrow window and light and dark themes. At high zoom, scroll the page between the list and the two readers. The controls use no motion.
 
 Run `make web-browser` to exercise pagination, keyboard focus, comparison and lost access with simulated responses. Screen reader navigation and browser-specific shortcut conflicts still need manual review. Named workspaces, editing and restoring a layout are outside this reader.
+
+## Search beside a note
+
+Start `doodle serve --project DIR --records --search`. Add `--imports` if you also need to [import material](imports.md) from the CLI. Select **Request library access**, then use [library approval](serve.md#allow-a-tab-to-search-the-library) in the terminal. Choose **Check approval**. This gives the tab access to search results and complete supported original text.
+
+1. Select a note and choose **Pin for comparison**. You can also search without a pin.
+2. Select **Search project**, enter an exact case-sensitive phrase and press Enter. Choose a record type or include earlier versions if needed. The search covers the project independently of the loaded notes. The footer gives the indexed and excluded document counts. Expand the exclusions for up to 100 reasons.
+3. Open an original. Its display name can appear on multiple deliveries. Check the version and capture time. The reader verifies the digest and first occurrence before it enables copying. Use **Previous** and **Next** in the original pane to move between non-overlapping matches. The result list shows the first excerpt.
+4. Choose **Copy reference**. If the clipboard is unavailable, copy the selected JSON. Save the JSON privately and pass it to [doodle passage](search.md#reopen-a-passage). The display shows the first and last included bytes. The JSON end offset is exclusive.
+5. Choose **Back to notes**. Opening search again preserves the current results and selected occurrence in this tab. Changing the query clears the selection. If the project changes between pages, start a new search.
+
+Source metadata, notes and questions show excerpts. Full passage inspection currently covers searchable UTF-8 originals only. Sessions do not save searches or citations. Closing the reader clears the view. Information copied to the clipboard stays outside Doodle.
+
+Run `make library-browser` with the same Chrome or Chromium installation as `make web-browser`. The test starts the packaged server in a temporary project, imports the North Sound log and checks the second occurrence of “Holding position.” against the original bytes with the CLI. It also checks a changed response, an excluded file, stale pagination and revocation.

@@ -40,7 +40,7 @@ func TestSearchOriginal(t *testing.T) {
 	}
 
 	hit := result.Matches[0]
-	if hit.Start != 98 || hit.End != 118 || hit.Version != log.Version.ID || hit.Digest != log.Digest {
+	if hit.Start != 98 || hit.End != 118 || hit.Version != log.Version.ID || hit.Digest != log.Digest || hit.Origin != "log" {
 		t.Fatal(hit)
 	}
 

@@ -1,15 +1,8 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
 import test from "node:test";
 import { chromium } from "playwright-core";
 
-const executablePath =
-  process.env.CHROME_BIN ||
-  [
-    "/usr/bin/google-chrome",
-    "/usr/bin/chromium",
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  ].find(existsSync);
+import { executablePath } from "./browser.mjs";
 
 test(
   "keyboard refresh keeps focus and admits only one request",
@@ -240,9 +233,14 @@ test(
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     );
+    assert.ok(await page.locator("#inspection").isHidden());
+    assert.equal(
+      await page.locator("#fixed article, #current article").count(),
+      2,
+    );
     assert.ok(
       await page
-        .locator("article")
+        .locator("#fixed article, #current article")
         .evaluateAll((nodes) =>
           nodes.every((node) => node.clientHeight >= 200),
         ),

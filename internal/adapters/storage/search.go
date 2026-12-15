@@ -34,6 +34,7 @@ type document struct {
 
 type indexEntry struct {
 	research.MatchLocation
+	origin     string
 	text       string
 	size       int64
 	historical bool
@@ -52,11 +53,12 @@ func (p *Project) inventory(ctx context.Context, id string) ([]indexEntry, error
 	}
 
 	rows, err := p.db.QueryContext(ctx, `
- SELECT id,kind,revision,CASE WHEN length(CAST(body AS BLOB))<=1048576 THEN body ELSE '' END,'','',length(CAST(body AS BLOB)),0 FROM research_records
+ SELECT id,kind,revision,CASE WHEN length(CAST(body AS BLOB))<=1048576 THEN body ELSE '' END,'','',length(CAST(body AS BLOB)),0,'' FROM research_records
  WHERE archived=0 AND kind IN ('source','note','question')
  UNION ALL
  SELECT r.id,r.kind,r.revision,'',COALESCE(a.id,''),COALESCE(a.digest,''),COALESCE(a.size,-1),
- row_number() OVER (PARTITION BY r.id ORDER BY a.sequence DESC)-1
+ row_number() OVER (PARTITION BY r.id ORDER BY a.sequence DESC)-1,
+ CASE WHEN length(CAST(a.origin AS BLOB))<=1024 THEN a.origin ELSE '' END
  FROM research_records r LEFT JOIN asset_versions a ON r.id=a.source_id AND a.acquisition IS NOT NULL
  WHERE r.archived=0 AND r.kind='source'
  ORDER BY 1,8,5`)
@@ -73,7 +75,7 @@ func (p *Project) inventory(ctx context.Context, id string) ([]indexEntry, error
 			c    indexEntry
 			rank int
 		)
-		if err := rows.Scan(&c.ID, &c.Kind, &c.Revision, &c.text, &c.Version, &c.Digest, &c.size, &rank); err != nil {
+		if err := rows.Scan(&c.ID, &c.Kind, &c.Revision, &c.text, &c.Version, &c.Digest, &c.size, &rank, &c.origin); err != nil {
 			return nil, err
 		}
 
@@ -148,8 +150,11 @@ func (i *Index) collect(ctx context.Context, q research.Search, entries []indexE
 		next[c.MatchLocation] = doc
 
 		result.Indexed++
+
 		if len(doc.index.Lookup([]byte(q.Phrase), 1)) != 0 {
-			result.Matches = append(result.Matches, c.Locate(doc.text, q.Phrase))
+			hit := c.Locate(doc.text, q.Phrase)
+			hit.Origin = c.origin
+			result.Matches = append(result.Matches, hit)
 		}
 	}
 

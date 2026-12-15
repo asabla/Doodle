@@ -433,3 +433,181 @@ dialog form {
     font-size: 11px;
   }
 }
+#results {
+  overflow: auto;
+  min-height: 0;
+}
+#query {
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.query-line,
+#occurrences,
+#citation {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.query-line {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.query-line + .query-line {
+  margin-top: 10px;
+}
+#phrase,
+#kind,
+#reference {
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: 7px;
+  min-width: 0;
+  border-radius: 5px;
+  font: inherit;
+}
+#phrase {
+  flex: 1;
+  font-size: 14px;
+}
+#kind {
+  max-width: 100%;
+  padding: 5px;
+}
+#history {
+  accent-color: var(--accent);
+  vertical-align: middle;
+}
+#query button {
+  background: var(--accent);
+  color: var(--paper);
+}
+#explore {
+  background: #8ce5c8;
+  color: #102e2a;
+}
+#explore:hover,
+#query button:hover {
+  filter: brightness(0.92);
+}
+#summary,
+#gaps {
+  margin: 12px 16px;
+  font-size: 13px;
+}
+#summary {
+  font-weight: 600;
+}
+#gaps summary {
+  cursor: pointer;
+  color: var(--focus);
+}
+#exclusions {
+  padding-left: 16px;
+  overflow-wrap: anywhere;
+}
+#hits button {
+  display: block;
+  width: 100%;
+  border: none;
+  border-radius: 0;
+  border-top: 1px solid var(--line);
+  padding: 13px 16px;
+  background: transparent;
+  font-weight: 400;
+  font-size: 14px;
+  text-align: left;
+  outline-offset: -3px;
+  overflow-wrap: anywhere;
+}
+#hits button:hover {
+  background: var(--paper);
+}
+#hits button[aria-current] {
+  background: var(--tint);
+  box-shadow: inset 4px 0 var(--accent);
+}
+#hits strong {
+  color: var(--accent);
+  font-size: 12px;
+  display: block;
+  margin-bottom: 5px;
+}
+#hits span {
+  white-space: pre-wrap;
+}
+#pages,
+#citation {
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+}
+#pages button,
+#occurrences button {
+  padding: 5px 8px;
+  font-size: 12px;
+}
+#pages button:disabled,
+#occurrences button:disabled {
+  cursor: default;
+}
+#readers #inspection {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+#inspection .bar {
+  flex-wrap: wrap;
+  padding: 7px 12px;
+}
+#occurrences {
+  flex-wrap: wrap;
+}
+#original small {
+  white-space: pre-wrap;
+}
+#hits mark,
+#original mark {
+  background: light-dark(#ffdf93, #ffcf70);
+  color: #322300;
+  outline: 1px solid #bc8225;
+}
+#citation {
+  background: var(--soft);
+}
+#bytes {
+  margin-right: auto;
+  font-family: monospace;
+}
+#reference {
+  width: 100%;
+}
+@media (max-width: 850px) {
+  #actions {
+    gap: 4px;
+  }
+  #actions button {
+    padding: 5px 6px;
+  }
+}
+@media (max-width: 680px) {
+  #desk:has(#search-panel:not([hidden])) {
+    grid-template-rows: 360px minmax(400px, 1fr) auto;
+  }
+  #desk:has(#search-panel:not([hidden])):has(#fixed:not([hidden])) {
+    grid-template-rows: 360px minmax(800px, 1fr) auto;
+  }
+}
+
+#hits span {
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+#occurrences button:focus-visible {
+  outline-offset: 1px;
+}
+#citation {
+  min-height: 54px;
+}
