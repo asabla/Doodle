@@ -956,3 +956,172 @@ test(
     await second.stop();
   },
 );
+
+test(
+  "owner and approved tab share questions without granting note writes",
+  { timeout: 30000 },
+  async (t) => {
+    const opts = await workspace(t);
+    const binary = join(opts.cwd, "doodle");
+    await copyFile("bin/doodle", binary);
+    const cli = (args, input, status = 0) => {
+      const result = spawnSync(binary, args, {
+        ...opts,
+        input,
+        encoding: "utf8",
+        timeout: 5000,
+      });
+      assert.equal(result.status, status);
+      if (result.stdout) return JSON.parse(result.stdout);
+    };
+    const first = await start(
+      t,
+      binary,
+      opts,
+      "--create",
+      "Clock",
+      "--records",
+      "--search",
+      "--canvases",
+    );
+    const { url, owner } = first;
+    const projectId = cli(["status", owner]).id;
+    const post = async (path, token, body, status = 200) => {
+      const response = await fetch(new URL(path, url), {
+        method: "POST",
+        headers: {
+          Origin: url.origin,
+          Authorization: "Bearer " + token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+        signal: t.signal,
+      });
+      assert.equal(response.status, status);
+      if (status === 200) return response.json();
+    };
+    const path = "/api/v1/questions";
+    const request = (body, status = 0) =>
+      cli(["questions", owner], JSON.stringify(body), status);
+    const base = { version: 1, projectId };
+    const query = {
+      ...base,
+      operation: "list",
+      state: "",
+      filter: "",
+      order: "newest",
+      offset: 0,
+      sequence: 0,
+    };
+    const create = {
+      ...base,
+      operation: "create",
+      key: "one",
+      text: "Which clock?",
+    };
+    const note = cli(["note", owner, projectId, "note"], "Original").note;
+    const ordinary = await post("/api/session", "", null);
+    cli(["approve-questions", owner, ordinary.code], "", 1);
+    cli(["approve-records", owner, ordinary.code]);
+    await post(path, ordinary.token, query, 403);
+    const grant = await post("/api/question-session", "", null);
+    for (const name of [
+      "approve",
+      "approve-library",
+      "approve-records",
+      "approve-canvas",
+      "approve-manage-links",
+    ]) {
+      cli([name, owner, grant.code], "", 1);
+    }
+    cli(["approve-questions", owner, grant.code]);
+    await post("/api/v1/canvas", grant.token, query, 403);
+    await post("/api/v1/passage", grant.token, query, 403);
+    assert.equal(
+      (
+        await post("/api/v1", grant.token, {
+          ...create,
+          operation: "createNote",
+        })
+      ).code,
+      "unsupportedOperation",
+    );
+    for (const bad of [
+      { actor: "owner" },
+      { text: " " },
+      { text: null },
+      { text: "å".repeat(2049) },
+      { projectId: "other" },
+      { key: "" },
+      { state: "resolved" },
+    ]) {
+      assert.equal(request({ ...create, ...bad }, 2).code, "invalidRequest");
+    }
+    assert.equal(request({ ...query, offset: 1 }, 2).code, "invalidRequest");
+    const created = request(create);
+    const { id } = created.question;
+    assert.deepEqual(created.question, {
+      id,
+      text: create.text,
+      state: "open",
+      reason: "",
+      revision: 1,
+    });
+    const edit = {
+      ...base,
+      operation: "edit",
+      key: "wording",
+      expectedRevision: 1,
+      id,
+      text: "Whose clock?",
+    };
+    assert.equal(request({ ...edit, id: note.id }, 2).code, "notFound");
+    const edited = await post(path, grant.token, edit);
+    assert.equal(edited.question.revision, 2);
+    assert.deepEqual(await post(path, grant.token, query), request(query));
+    const review = {
+      ...base,
+      operation: "review",
+      key: "finish",
+      expectedRevision: 2,
+      id,
+      state: "resolved",
+      reason: "Log checked",
+    };
+    const done = request(review);
+    assert.deepEqual(done.question, {
+      ...edited.question,
+      revision: 3,
+      state: "resolved",
+      reason: "Log checked",
+    });
+    assert.equal(
+      (await post(path, grant.token, { ...review, key: "stale" }))
+        .currentRevision,
+      3,
+    );
+    assert.equal(request({ ...review, reason: "changed" }, 2).code, "keyReuse");
+    assert.deepEqual(await post(path, grant.token, edit), edited);
+    assert.deepEqual(request({ ...query, state: "resolved" }).items, [
+      done.question,
+    ]);
+    assert.equal(request({ ...query, state: "open" }).total, 0);
+    assert.deepEqual(cli(["show", owner, projectId, note.id]).note, note);
+    cli(["revoke", owner]);
+    await post(path, grant.token, review, 403);
+    await first.stop();
+    const next = await start(t, binary, opts, "--records", "--headless");
+    assert.deepEqual(
+      cli(
+        ["questions", next.owner],
+        JSON.stringify({ ...base, id, operation: "read" }),
+      ),
+      done,
+    );
+    assert.deepEqual(
+      cli(["questions", next.owner], JSON.stringify(create)),
+      created,
+    );
+    await next.stop();
+  },
+);

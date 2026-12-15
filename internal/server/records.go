@@ -16,6 +16,7 @@ import (
 
 // Records is available only for an explicitly enabled project.
 type Records interface {
+	Questions(context.Context, string, research.QuestionQuery) (research.QuestionPage, error)
 	Record(context.Context, research.Ref) (research.Record, error)
 	Mutate(context.Context, research.Command, time.Time) (research.Record, error)
 	Changes(context.Context, string, int64, int) ([]research.Change, error)
@@ -60,8 +61,10 @@ func (api recordsAPI) call(ctx context.Context, data []byte, write bool, now tim
 		return failure("notFound"), nil
 	}
 
-	result, err := api.dispatch(ctx, c, write, now)
+	return recordResult(api.dispatch(ctx, c, write, now))
+}
 
+func recordResult(result reply, err error) (reply, error) {
 	var conflict research.Conflict
 	switch {
 	case err == nil:
@@ -71,6 +74,8 @@ func (api recordsAPI) call(ctx context.Context, data []byte, write bool, now tim
 		response["currentRevision"] = conflict.Current
 
 		return response, nil
+	case errors.Is(err, research.ErrQueueChanged):
+		return failure("queueChanged"), nil
 	case errors.Is(err, research.ErrInvalid):
 		return failure("invalidRequest"), nil
 	case errors.Is(err, research.ErrKeyReuse):

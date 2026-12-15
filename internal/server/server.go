@@ -141,6 +141,8 @@ func handler(host, version string, session *access) http.Handler {
 
 		if session.project.Records != nil {
 			mux.HandleFunc("POST /api/v1", session.browserRecords)
+			mux.HandleFunc("POST "+questionSession, session.request)
+			mux.HandleFunc("POST "+questionPath, session.browserQuestions)
 
 			if session.project.Search != nil {
 				mux.HandleFunc("POST "+searchPath, session.browserLibrary)

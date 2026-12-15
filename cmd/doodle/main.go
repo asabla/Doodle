@@ -14,7 +14,7 @@ import (
 	"github.com/asabla/Doodle/internal/server"
 )
 
-const usage = "usage: doodle version | licenses | serve [--port 0] [--project DIR [--create TITLE] [--restricted] [--headless] [--records] [--imports] [--search] [--canvases]] | status OWNER_FILE | approve OWNER_FILE CODE | approve-records OWNER_FILE CODE | approve-library OWNER_FILE CODE | approve-canvas OWNER_FILE CODE | approve-links OWNER_FILE CODE | approve-manage-links OWNER_FILE CODE | revoke OWNER_FILE | config show|reset|revoke\n" + recordUsage + "\n" + importUsage + "\n" + searchUsage + "\n" + passageUsage + "\n" + canvasUsage
+const usage = "usage: doodle version | licenses | serve [--port 0] [--project DIR [--create TITLE] [--restricted] [--headless] [--records] [--imports] [--search] [--canvases]] | status OWNER_FILE | approve OWNER_FILE CODE | approve-records OWNER_FILE CODE | approve-questions OWNER_FILE CODE | approve-library OWNER_FILE CODE | approve-canvas OWNER_FILE CODE | approve-links OWNER_FILE CODE | approve-manage-links OWNER_FILE CODE | revoke OWNER_FILE | config show|reset|revoke\n" + recordUsage + "\n" + importUsage + "\n" + searchUsage + "\n" + passageUsage + "\n" + canvasUsage + "\ndoodle questions OWNER_FILE < request.json"
 
 //go:embed NOTICES.txt
 var notices string
@@ -44,7 +44,7 @@ func run(args []string, out io.Writer) error {
 		return err
 	case "version", "--version", "licenses":
 		return printBuildInfo(args, out)
-	case "status", "approve", "approve-records", "approve-library", "approve-canvas", "approve-links", "approve-manage-links", "revoke":
+	case "status", "approve", "approve-records", "approve-questions", "approve-library", "approve-canvas", "approve-links", "approve-manage-links", "revoke":
 		return owner(args, out)
 	case "init":
 		return initProject(args, out)
@@ -52,8 +52,8 @@ func run(args []string, out io.Writer) error {
 		return recordCommand(args, os.Stdin, out)
 	case "preview", "add":
 		return ingest(args, os.Stdin, out)
-	case "canvas":
-		return canvas(args, os.Stdin, out)
+	case "canvas", "questions":
+		return projectRequest(args, os.Stdin, out)
 	case "passage":
 		return passage(args, os.Stdin, out)
 	case "search":
