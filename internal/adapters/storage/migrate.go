@@ -18,7 +18,10 @@ var createProject string
 //go:embed migrations/000002_revision.sql
 var addRevision string
 
-var steps = []string{createProject, addRevision}
+//go:embed migrations/000003_records.sql
+var addRecords string
+
+var steps = []string{createProject, addRevision, addRecords}
 
 // checkpoint lets the crash test stop the actual process between writes.
 type checkpoint func(string)
@@ -88,6 +91,13 @@ func validate(q query, version int) error {
 		return errors.New("invalid project identity or revision")
 	}
 
+	if version >= 3 {
+		var tables int
+		if err := q.QueryRow("SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('research_records','research_changes')").Scan(&tables); err != nil || tables != 2 {
+			return errors.New("incomplete research schema")
+		}
+	}
+
 	return nil
 }
 
@@ -104,7 +114,7 @@ func (p *Project) migrate(version int, title string, after checkpoint) error {
 			return fmt.Errorf("migration %d: %w", i+1, err)
 		}
 
-		after.reached("schema")
+		after.reached(fmt.Sprintf("schema-%d", i+1))
 
 		if i == 0 {
 			if _, err := tx.Exec("INSERT INTO project (singleton,id,title) VALUES (1,?,?)", rand.Text(), title); err != nil {
@@ -118,7 +128,7 @@ func (p *Project) migrate(version int, title string, after checkpoint) error {
 			return err
 		}
 
-		after.reached("version")
+		after.reached(fmt.Sprintf("version-%d", i+1))
 	}
 
 	if err := validate(tx, len(steps)); err != nil {
