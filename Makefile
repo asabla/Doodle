@@ -50,6 +50,8 @@ audit:
 release-check: verify audit
 
 setup-go: $(LINT)
+	go mod download
+	go mod verify
 
 $(LINT):
 	sh tools/install-lint.sh "$@"

@@ -77,6 +77,7 @@ export function checkWorkflow(source) {
 function checkInputs() {
   const files = [
     "go.mod",
+    "go.sum",
     "package.json",
     "package-lock.json",
     ".node-version",
