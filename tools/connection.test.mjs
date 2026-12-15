@@ -47,7 +47,13 @@ test(
         return;
       }
 
-      const files = ["/index.html", "/app.js", "/status.js", "/style.css"];
+      const files = [
+        "/index.html",
+        "/app.js",
+        "/status.js",
+        "/canvas.css",
+        "/style.css",
+      ];
       if (files.includes(path)) {
         await route.fulfill({ path: "web" + path });
         return;
@@ -168,6 +174,7 @@ test(
           "/app.js",
           "/status.js",
           "/reader.js",
+          "/canvas.css",
           "/style.css",
           "/index.html",
         ].includes(path)

@@ -1,0 +1,304 @@
+#studio {
+  display: grid;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr) clamp(240px, 21vw, 330px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+#board-tools,
+#camera,
+#local-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#board-tools {
+  padding: 9px 14px;
+  grid-column: 1/-1;
+  border-bottom: 1px solid var(--line);
+  background: var(--soft);
+}
+#board-tools .rule {
+  border-left: 1px solid var(--line);
+  height: 20px;
+  margin: 0 6px;
+}
+#board-list,
+#geometry input,
+#geometry select,
+#board-label {
+  color: var(--ink);
+  font: inherit;
+  background: var(--paper);
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  padding: 6px 9px;
+  min-width: 0;
+}
+#board-list {
+  width: clamp(145px, 18vw, 315px);
+  font-weight: 650;
+}
+#board-dialog form {
+  padding: 0;
+  border: none;
+}
+#board-dialog h2 {
+  text-align: left;
+}
+#board-label {
+  width: 100%;
+  margin: 16px 0;
+}
+#drop-item,
+#connect[aria-pressed="true"],
+#submit-label,
+#geometry button,
+#editor {
+  color: var(--paper);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+#boards {
+  background: #8ce5c8;
+  color: #102e2a;
+}
+#board-area {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+#surface {
+  position: absolute;
+  inset: 0;
+  background-color: light-dark(#f6f7f4, #121d1b);
+  background-image: radial-gradient(
+    light-dark(#bbc9c5, #40504d) 1px,
+    transparent 1px
+  );
+  cursor: grab;
+  touch-action: none;
+  overflow: clip;
+  user-select: none;
+}
+#surface:focus-visible {
+  outline-offset: -3px;
+}
+#world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+#empty-board {
+  position: absolute;
+  width: min(340px, 85%);
+  top: 42%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 17px;
+  text-align: center;
+  background: var(--paper);
+  padding: 18px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  pointer-events: none;
+}
+#camera {
+  position: absolute;
+  bottom: 18px;
+  left: 18px;
+  padding: 5px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  box-shadow: 0 2px 6px #102e2a15;
+}
+#camera button {
+  border: none;
+}
+#world .placement {
+  position: absolute;
+  display: block;
+  overflow: hidden;
+  text-align: left;
+  border-radius: 7px;
+  border-color: light-dark(#a6bab1, #546c66);
+  box-shadow: 0 2px 6px #102e2a15;
+  padding: 0;
+  background: var(--paper);
+  overflow-wrap: anywhere;
+  cursor: move;
+}
+#world .placement strong,
+#world .placement span {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  display: block;
+  white-space: pre-wrap;
+}
+#world .placement strong {
+  top: 12px;
+  color: var(--accent);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#world .placement span {
+  top: 38px;
+  bottom: 10px;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 450;
+}
+#world .note {
+  background: light-dark(#fff4cf, #383422);
+  border-color: light-dark(#d5b965, #9c874d);
+}
+#world .note strong {
+  color: light-dark(#75530d, #edd498);
+}
+#world .passage span {
+  font:
+    17px/1.5 Georgia,
+    serif;
+}
+#world .section {
+  background: light-dark(#cde5e475, #21413e77);
+  box-shadow: none;
+  border: 1.5px dashed var(--accent);
+}
+#world .section strong {
+  display: none;
+}
+#world .section span {
+  top: 10px;
+  font-weight: 650;
+  color: var(--accent);
+}
+#world [aria-pressed="true"] {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+#world button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.connector {
+  position: absolute;
+  height: 2px;
+  background: var(--accent);
+  transform-origin: left center;
+  pointer-events: none;
+}
+.connector::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  right: 0;
+  border-left: 10px solid var(--accent);
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+}
+.edge {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 12px;
+  max-width: 180px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+  color: var(--accent);
+  padding: 4px 10px;
+}
+#properties {
+  display: block;
+  overflow: auto;
+  border-left: 1px solid var(--line);
+  background: var(--paper);
+  padding: 18px;
+  overflow-wrap: anywhere;
+}
+#properties h2 {
+  font-size: 17px;
+}
+#detail {
+  color: var(--sub);
+  margin: 8px 0 16px;
+  font-size: 13px;
+}
+#remove {
+  color: light-dark(#932d21, #ffaca1);
+}
+#geometry {
+  margin: 18px 0;
+  padding: 16px 0;
+  border-block: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+#geometry label {
+  display: grid;
+  min-width: 0;
+  font-size: 12px;
+  gap: 4px;
+  color: var(--sub);
+}
+#geometry input,
+#geometry select {
+  font-size: 14px;
+  width: 100%;
+}
+#geometry button {
+  min-height: 35px;
+}
+#target p {
+  margin: 8px 0;
+  font:
+    16px/1.6 Georgia,
+    serif;
+  white-space: pre-wrap;
+}
+#target small {
+  color: var(--sub);
+}
+#recovery {
+  background: var(--tint);
+  padding: 10px;
+  margin-bottom: 12px;
+}
+#recovery button {
+  margin: 5px 0;
+}
+#current .bar {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+@media (max-width: 740px) {
+  #studio {
+    grid-template-columns: 100%;
+    grid-template-rows: auto minmax(330px, 1fr) auto auto;
+    overflow: auto;
+  }
+  #properties {
+    border-top: 1px solid var(--line);
+    max-height: 300px;
+  }
+  #board-tools .rule {
+    display: none;
+  }
+  #board-tools button {
+    padding: 4px 6px;
+  }
+  #camera {
+    left: 6px;
+    bottom: 6px;
+  }
+}

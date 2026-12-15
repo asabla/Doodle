@@ -38,3 +38,18 @@ A list returns up to 100 summaries with id, title and revision. Continue after t
 A browser also requires `--records --search`. Use a new code from a same-origin POST to `/api/canvas-session`. Run `doodle approve-canvas OWNER_FILE CODE` only for an editor you trust. The code is exclusive to this command. Ordinary codes cannot be used to approve an editor. The grant includes library and record reads plus creation, reading and replacement of **all boards in this project**. It excludes note mutations, imports and index rebuilds. Browser calls use the same JSON endpoint with the approved tab's bearer header. A new approval or revocation invalidates the old tab.
 
 Run `make smoke` to compare a CLI document with an approved browser edit, retry the same request, reject a stale revision and reopen headless. Run `make race PKG=./internal/server` to check revocation during request upload.
+
+## Edit in the browser
+
+1. Start `doodle serve --project DIR --canvases --records --search` for an existing project. Open the printed local URL and choose **Request canvas access**.
+2. Run `doodle approve-canvas OWNER_FILE CODE` with the private file path printed by the server and the code from the tab. Choose **Check approval**. An ordinary reader approval cannot edit boards.
+3. Choose **Canvases** to open or create a board. To bring material from the reader, choose **Place note** or **Place passage**, select a board and choose **Place here**. A note points to the shared record. A passage keeps the original version and byte range. **Reload** refreshes previews.
+4. Drag a card or use the arrow keys to move it. Shift increases the step. Press Escape before releasing the pointer to cancel a drag. Use the side panel to set coordinates and size. To group items, add a section, select a card, choose its section and select **Apply**. Moving a section moves all members. Removing it keeps the members.
+5. Select an item, choose **Connect**, select a second item and enter a label. Select the label to edit, reverse or remove that connection. Connections belong to the board. Removing a card keeps its project record.
+6. Drag empty space to pan. Use the wheel to zoom around the pointer or choose **Fit** to see all items. Each board keeps its view in this tab during the session.
+
+Each saved change creates a revision. **Undo** and **Redo** write new revisions. The editor keeps up to 40 edits while the board stays open. Reopening or reloading it clears this local history.
+
+If the reply is lost, choose **Retry save** to repeat the original request once with its original key. If someone else saved first, use **Save as new canvas** to keep both versions or **Discard changes** to reload. Pending edits exist only in the current tab. Closing or refreshing the tab or losing access clears them.
+
+Run `make library-browser` with the integration tools installed. The browser test uses a packaged server and checks project references, group movement, cancellation, undo, a competing CLI edit and a lost save reply.

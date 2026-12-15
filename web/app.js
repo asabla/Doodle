@@ -34,6 +34,7 @@ if (location.search === "?project") {
 function enableAccess() {
   const section = document.querySelector("#access");
   const request = document.querySelector("#request");
+  const editor = document.querySelector("#editor");
   const library = document.querySelector("#library");
   const notes = document.querySelector("#notes");
   const inspect = document.querySelector("#inspect");
@@ -42,6 +43,7 @@ function enableAccess() {
     !(section instanceof HTMLElement) ||
     !(request instanceof HTMLButtonElement) ||
     !(inspect instanceof HTMLButtonElement) ||
+    !(editor instanceof HTMLButtonElement) ||
     !(library instanceof HTMLButtonElement) ||
     !(notes instanceof HTMLButtonElement) ||
     !message
@@ -52,18 +54,24 @@ function enableAccess() {
   section.hidden = false;
   let token = "";
   let approval = "approve";
+  /** @param {boolean} value */
+  const busy = (value) => {
+    for (const control of [request, library, notes, editor, inspect]) {
+      control.disabled = value;
+    }
+  };
+  editor.addEventListener("click", () => begin("approve-canvas"));
   request.addEventListener("click", () => begin("approve"));
   notes.addEventListener("click", () => begin("approve-records"));
   library.addEventListener("click", () => begin("approve-library"));
   /** @param {string} command */
   const begin = (command) => {
     approval = command;
-    library.disabled = notes.disabled = true;
-    request.disabled = true;
+    busy(true);
     inspect.hidden = true;
     message.textContent = "Requesting access…";
     token = "";
-    getCode()
+    getCode(command === "approve-canvas")
       .then((pair) => {
         token = pair.token;
         message.textContent = `In a terminal, run doodle ${approval} OWNER_FILE ${pair.code} within one minute. Use the owner file path printed by doodle serve.`;
@@ -75,28 +83,29 @@ function enableAccess() {
           "Cannot request access. Check the server address.";
       })
       .finally(() => {
-        request.disabled = library.disabled = notes.disabled = false;
+        busy(false);
       });
   };
   inspect.addEventListener("click", () => {
-    inspect.disabled =
-      request.disabled =
-      library.disabled =
-      notes.disabled =
-        true;
+    busy(true);
     readProject(token)
       .then(async (project) => {
         if (approval !== "approve") {
           const { openReader } = await import("./reader.js");
+          const canvas =
+            approval === "approve-canvas" ? await import("./canvas.js") : null;
           const search =
-            approval === "approve-library"
+            approval === "approve-library" || canvas
               ? await import("./library.js")
               : null;
           const session = openReader(token, project, (reason) => {
             message.textContent = reason;
-            (search ? library : notes).focus();
+            (canvas ? editor : search ? library : notes).focus();
           });
-          search?.enableLibrary(token, project.id, session);
+          const selection = search?.enableLibrary(token, project.id, session);
+          if (canvas && selection) {
+            canvas.enableCanvas(token, project.id, session, selection);
+          }
           token = "";
           inspect.hidden = true;
           message.textContent = "";
@@ -113,17 +122,14 @@ function enableAccess() {
         inspect.hidden = true;
       })
       .finally(() => {
-        inspect.disabled =
-          request.disabled =
-          library.disabled =
-          notes.disabled =
-            false;
+        busy(false);
       });
   });
 }
 
-async function getCode() {
-  const response = await fetch("/api/session", {
+/** @param {boolean} edit */
+async function getCode(edit) {
+  const response = await fetch(edit ? "/api/canvas-session" : "/api/session", {
     method: "POST",
     redirect: "error",
     signal: AbortSignal.timeout(3000),

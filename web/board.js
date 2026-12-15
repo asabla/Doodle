@@ -1,0 +1,244 @@
+/** @typedef {import("./library.js").Locator} Locator */
+/** @typedef {{id:string,kind:string,x:number,y:number,width:number,height:number,text?:string,parent?:string,locator?:Locator,noteId?:string}} Item */
+/** @typedef {{id:string,from:string,to:string,label?:string}} Edge */
+/** @typedef {{title:string,items:Item[],edges:Edge[]}} Board */
+/** @typedef {{x:number,y:number,zoom:number}} Camera */
+/** @typedef {{x:number,y:number}} Point */
+
+/** @param {unknown} value @returns {Record<string,unknown>} */
+export function record(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("Missing record");
+  }
+  return /** @type {Record<string,unknown>} */ (value);
+}
+
+/** @param {unknown} value */
+export function text(value) {
+  if (typeof value !== "string") {
+    throw new Error("Invalid text");
+  }
+  return value;
+}
+
+/** @param {unknown} value */
+export function integer(value) {
+  if (typeof value !== "number" || !Number.isSafeInteger(value)) {
+    throw new Error("Invalid number");
+  }
+  return value;
+}
+
+/** @param {unknown} value @returns {unknown[]} */
+export function array(value) {
+  if (!Array.isArray(value)) {
+    throw new Error("Invalid array");
+  }
+  return value;
+}
+
+/** @param {unknown} value @param {string} project @returns {Item} */
+function item(value, project) {
+  const data = record(value);
+  const result = {
+    id: text(data.id),
+    kind: text(data.kind),
+    x: integer(data.x),
+    y: integer(data.y),
+    width: integer(data.width),
+    height: integer(data.height),
+    ...(data.parent !== undefined ? { parent: text(data.parent) } : {}),
+  };
+  switch (result.kind) {
+    case "section":
+    case "text":
+      return { ...result, text: text(data.text) };
+    case "note":
+      return { ...result, noteId: text(data.noteId) };
+    case "passage": {
+      const l = record(data.locator);
+      if (l.projectId !== project || l.version !== 1) {
+        throw new Error("Invalid project");
+      }
+      return {
+        ...result,
+        locator: {
+          projectId: project,
+          version: 1,
+          id: text(l.id),
+          versionId: text(l.versionId),
+          sha256: text(l.sha256),
+          startByte: integer(l.startByte),
+          endByte: integer(l.endByte),
+        },
+      };
+    }
+    default:
+      throw new Error("Unsupported placement");
+  }
+}
+
+/** @param {unknown} value @param {string} project @returns {Board} */
+export function readBoard(value, project) {
+  const raw = record(value);
+  const items = array(raw.items).map((entry) => item(entry, project));
+  const edges = array(raw.edges).map((entry) => {
+    const line = record(entry);
+    return {
+      id: text(line.id),
+      from: text(line.from),
+      to: text(line.to),
+      label: text(line.label ?? ""),
+    };
+  });
+  return { title: text(raw.title), items, edges };
+}
+
+/** @param {Board} board @param {string} id */
+export function descendants(board, id) {
+  const group = new Set([id]);
+  let size = 0;
+  while (group.size > size) {
+    size = group.size;
+    for (const entry of board.items) {
+      if (entry.parent && group.has(entry.parent)) {
+        group.add(entry.id);
+      }
+    }
+  }
+  return group;
+}
+
+/** @param {Board} board @param {string} id @param {number} dx @param {number} dy @param {Set<string>} [group] */
+export function moveGroup(board, id, dx, dy, group = descendants(board, id)) {
+  const moved = board.items.filter((entry) => group.has(entry.id));
+  const shift = (
+    /** @type {number[]} */ positions,
+    /** @type {number} */ amount,
+  ) =>
+    Math.min(
+      1000000 - Math.max(...positions),
+      Math.max(-1000000 - Math.min(...positions), Math.round(amount)),
+    );
+  const x = shift(
+    moved.map((entry) => entry.x),
+    dx,
+  );
+  const y = shift(
+    moved.map((entry) => entry.y),
+    dy,
+  );
+  for (const entry of moved) {
+    entry.x += x;
+    entry.y += y;
+  }
+}
+
+/** @param {Board} board @param {string} id */
+export function removePlacement(board, id) {
+  board.items = board.items.filter((entry) => entry.id !== id);
+  for (const entry of board.items) {
+    if (entry.parent === id) {
+      delete entry.parent;
+    }
+  }
+  board.edges = board.edges.filter(
+    (line) => line.id !== id && line.from !== id && line.to !== id,
+  );
+}
+
+/** @param {Camera} camera @param {Point} p */
+export function worldPoint(camera, p) {
+  return {
+    x: (p.x - camera.x) / camera.zoom,
+    y: (p.y - camera.y) / camera.zoom,
+  };
+}
+
+/** @param {Camera} camera @param {Point} p @param {number} scale */
+export function zoomAt(camera, p, scale) {
+  const anchor = worldPoint(camera, p);
+  const zoom = Math.max(0.01, Math.min(4, scale));
+  return { zoom, x: p.x - anchor.x * zoom, y: p.y - anchor.y * zoom };
+}
+
+/** @param {Board} board @param {number} width @param {number} height @returns {Camera} */
+export function fit(board, width, height) {
+  if (!board.items.length) {
+    return { zoom: 1, x: width / 2, y: height / 2 };
+  }
+  const left = Math.min(...board.items.map((i) => i.x));
+  const top = Math.min(...board.items.map((i) => i.y));
+  const right = Math.max(...board.items.map((i) => i.x + i.width));
+  const bottom = Math.max(...board.items.map((i) => i.y + i.height));
+  const zoom = Math.min(
+    1,
+    Math.max(1, width - 120) / (right - left),
+    Math.max(1, height - 140) / (bottom - top),
+  );
+  return {
+    zoom,
+    x: (width - (left + right) * zoom) / 2,
+    y: (height - (top + bottom) * zoom) / 2,
+  };
+}
+
+/** @param {Item} a @param {Item} b */
+export function endpoints(a, b) {
+  const dx = b.x + b.width / 2 - a.x - a.width / 2;
+  const dy = b.y + b.height / 2 - a.y - a.height / 2;
+  /** @param {Item} box @param {number} direction */
+  const border = (box, direction) => {
+    const factor =
+      direction /
+      Math.max(
+        (2 * Math.abs(dx)) / box.width,
+        (2 * Math.abs(dy)) / box.height,
+        0.001,
+      );
+    return {
+      x: box.x + box.width / 2 + factor * dx,
+      y: box.y + box.height / 2 + factor * dy,
+    };
+  };
+  return [border(a, 1), border(b, -1)];
+}
+
+// Search the visible neighborhood first. Sections can sit behind cards.
+/** @param {Board} board @param {Item} item @param {Point} center */
+export function placeNear(board, item, center) {
+  /** @param {number} n */
+  const clamp = (n) => Math.max(-1000000, Math.min(1000000, Math.round(n)));
+  item.x = clamp(center.x - item.width / 2);
+  item.y = clamp(center.y - item.height / 2);
+  const peers = board.items.filter(
+    (i) => (item.kind === "section") === (i.kind === "section"),
+  );
+  for (const [col, row] of /** @type {[number,number][]} */ ([
+    [0, 0],
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+    [1, 1],
+    [-1, 1],
+    [1, -1],
+    [-1, -1],
+  ])) {
+    const x = clamp(item.x + col * (item.width + 64));
+    const y = clamp(item.y + row * (item.height + 48));
+    if (
+      peers.every(
+        (i) =>
+          i.x + i.width + 16 <= x ||
+          x + item.width + 16 <= i.x ||
+          i.y + i.height + 16 <= y ||
+          y + item.height + 16 <= i.y,
+      )
+    ) {
+      item.x = x;
+      item.y = y;
+      return;
+    }
+  }
+}

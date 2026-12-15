@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="/canvas.css" />
     <title>Doodle · Local server</title>
     <link rel="stylesheet" href="/style.css" />
     <script type="module" src="/app.js"></script>
@@ -26,6 +27,7 @@
       <strong>Doodle</strong><span class="slash">/</span>
       <span id="project">Local server</span>
       <div id="actions" hidden>
+        <button type="button" id="boards" hidden>Canvases</button>
         <button type="button" id="explore" hidden>Search project</button>
         <button type="button" id="back" hidden>Back to notes</button>
         <button type="button" id="commands">
@@ -53,6 +55,11 @@
           <code>--records --search</code>.
         </p>
         <button type="button" id="library">Request library access</button>
+        <p>
+          Canvas editing adds write access to all boards. Start with
+          <code>--records --search --canvases</code>.
+        </p>
+        <button type="button" id="editor">Request canvas access</button>
         <p id="message" aria-live="polite"></p>
         <button type="button" hidden id="inspect">Check approval</button>
       </section>
@@ -152,6 +159,7 @@
         <section id="current" aria-label="Selected note">
           <div class="bar">
             <strong>Reader</strong
+            ><button type="button" id="place-note" hidden>Place note</button
             ><button type="button" id="pin" hidden>Pin for comparison</button>
           </div>
           <article
@@ -184,6 +192,9 @@
           ></article>
           <div id="citation" hidden>
             <span id="bytes"></span>
+            <button type="button" id="place-passage" hidden>
+              Place passage
+            </button>
             <button type="button" id="copy">Copy reference</button>
             <input
               type="text"
@@ -203,6 +214,109 @@
         ><span>Read only · Local project</span>
       </footer>
     </main>
+    <main id="studio" hidden aria-label="Canvas editor">
+      <div id="board-tools">
+        <button id="leave-board" type="button">Back to reader</button>
+        <select id="board-list" aria-label="Open canvas"></select>
+        <button id="new-board" type="button">New canvas</button>
+        <button id="rename-board" type="button">Rename</button>
+        <span class="rule"></span>
+        <button id="drop-item" hidden type="button">Place here</button>
+        <button id="add-text" type="button">Add text</button>
+        <button id="add-section" type="button">Add section</button>
+        <button id="connect" type="button" aria-pressed="false">Connect</button>
+        <span class="rule"></span>
+        <button id="undo" type="button">Undo</button>
+        <button id="redo" type="button">Redo</button>
+        <button id="reload-board" type="button">Reload</button>
+      </div>
+      <div id="board-area">
+        <section
+          id="surface"
+          tabindex="0"
+          aria-label="Canvas. Drag empty space to pan. Use arrow keys to move a focused item."
+        >
+          <div id="world"></div>
+          <div id="empty-board"></div>
+        </section>
+        <div id="camera">
+          <button type="button" id="smaller" aria-label="Zoom out">−</button>
+          <button type="button" id="scale" aria-label="Reset zoom">100%</button>
+          <button type="button" id="larger" aria-label="Zoom in">+</button>
+          <button type="button" id="fit">Fit</button>
+        </div>
+      </div>
+      <aside id="properties" aria-label="Placement details">
+        <div id="recovery" hidden>
+          <p>Unsaved changes are held in this tab.</p>
+          <button type="button" id="retry-board">Retry save</button>
+          <button type="button" id="copy-board">Save as new canvas</button>
+          <button type="button" id="discard">Discard changes</button>
+        </div>
+        <h2 id="detail-title">Canvas</h2>
+        <p id="detail"></p>
+        <div id="local-actions" hidden>
+          <button id="edit-label" type="button">Edit text</button>
+          <button id="reverse" type="button">Reverse</button>
+          <button id="remove" type="button">Remove</button>
+        </div>
+        <form id="geometry" hidden>
+          <label
+            >X<input
+              type="number"
+              id="pos-x"
+              required
+              min="-1000000"
+              max="1000000"
+          /></label>
+          <label
+            >Y<input
+              type="number"
+              id="pos-y"
+              required
+              min="-1000000"
+              max="1000000"
+          /></label>
+          <label
+            >Width<input
+              type="number"
+              id="size-w"
+              required
+              min="48"
+              max="32768"
+          /></label>
+          <label
+            >Height<input
+              type="number"
+              id="size-h"
+              required
+              min="48"
+              max="32768"
+          /></label>
+          <label>Section<select id="parent"></select></label>
+          <button type="submit">Apply</button>
+        </form>
+        <div id="target"></div>
+      </aside>
+      <footer>
+        <span id="board-state" aria-live="polite"></span
+        ><span id="board-count"></span>
+      </footer>
+    </main>
+    <dialog id="board-dialog" aria-labelledby="board-prompt">
+      <form id="label-form">
+        <h2 id="board-prompt">Canvas title</h2>
+        <input
+          type="text"
+          id="board-label"
+          aria-labelledby="board-prompt"
+          autocomplete="off"
+          required
+        />
+        <button id="cancel-label" type="button">Cancel</button>
+        <button type="submit" id="submit-label">Save</button>
+      </form>
+    </dialog>
     <dialog id="palette" aria-labelledby="dialog-title">
       <h2 id="dialog-title">Commands</h2>
       <input
