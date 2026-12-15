@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  restoreView,
   foldedView,
   drawFrame,
   wrapFrame,
@@ -185,4 +186,19 @@ test("collapsed sections project external lines to the outermost boundary withou
   assert.equal(nested.board.edges[0].from, "inner");
   assert.equal(nested.hidden.get("ink"), "inner");
   assert.deepEqual(board, original);
+});
+
+test("restore the canvas centre in a different window and reject damaged views", () => {
+  const center = { x: 250, y: 150 };
+  const camera = restoreView('{"x":30,"y":-80,"zoom":2}', center);
+  assert.deepEqual(worldPoint(camera, center), { x: 30, y: -80 });
+  for (const data of [
+    "null",
+    "{}",
+    '{"x":1e999,"y":2,"zoom":1}',
+    '{"x":3,"y":2,"zoom":0}',
+    '{"x":3,"y":2,"zoom":"1"}',
+  ]) {
+    assert.throws(() => restoreView(data, center));
+  }
 });

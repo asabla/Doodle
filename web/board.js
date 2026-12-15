@@ -449,3 +449,19 @@ export function insertFrame(board, frame, ids) {
     : 0;
   board.items.splice(index, 0, frame);
 }
+
+// Keep the same world point at the centre when the window changes size.
+/** @param {string} value @param {Point} center @returns {Camera} */
+export function restoreView(value, center) {
+  const { x, y, zoom } = record(JSON.parse(value));
+  if (
+    typeof zoom !== "number" ||
+    !(zoom >= 1e-7 && zoom <= 4) ||
+    typeof x !== "number" ||
+    typeof y !== "number" ||
+    !(Math.abs(x) <= 1e9 && Math.abs(y) <= 1e9)
+  ) {
+    throw new Error("Invalid saved view");
+  }
+  return { x: center.x - x * zoom, y: center.y - y * zoom, zoom };
+}

@@ -614,3 +614,44 @@ test(
     assert.deepEqual(errors, []);
   },
 );
+
+test("only remember the centre and zoom of an opted-in canvas", async (t) => {
+  const { page, load, click, login, saved, errors } = await openBoard(t, [
+    card("sample", 0, 0),
+  ]);
+  const transform = () =>
+    page.locator("#world").evaluate((node) => node.style.transform);
+  const entries = () => page.evaluate(() => Object.entries(localStorage));
+  const toggle = page.getByLabel("Remember view");
+  const initial = await transform();
+  await click("Zoom in");
+  assert.deepEqual(await entries(), []);
+  await toggle.check();
+  await click("Zoom in");
+  const area = await page.locator("#board-area").boundingBox();
+  await page.mouse.move(area.x + 45, area.y + 90);
+  await page.mouse.down();
+  await page.mouse.move(area.x + 120, area.y + 160);
+  await page.mouse.up();
+  const moved = await transform();
+  const data = await entries();
+  assert.equal(data.length, 1);
+  assert.match(data[0][0], /^doodle\.view\.v1\.[a-f0-9]{64}$/);
+  assert.deepEqual(Object.keys(JSON.parse(data[0][1])).sort(), [
+    "x",
+    "y",
+    "zoom",
+  ]);
+  await login();
+  await click("Canvases");
+  await saved(1);
+  assert.equal(await transform(), moved);
+  await toggle.uncheck();
+  assert.deepEqual(await entries(), []);
+  await login();
+  await click("Canvases");
+  await saved(1);
+  assert.equal(await transform(), initial);
+  assert.equal(load("from-cli").revision, 1);
+  assert.deepEqual(errors, []);
+});
