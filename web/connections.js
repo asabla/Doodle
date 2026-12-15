@@ -116,7 +116,11 @@ function itemName(item) {
   if (item.noteId) {
     return "note " + item.noteId;
   }
-  return item.text?.slice(0, 80) || item.id;
+  return (
+    item.text?.slice(0, 80) ||
+    item.shape ||
+    (item.points ? "stroke " + item.id : item.id)
+  );
 }
 
 /** @param {Item} a @param {Item} b */

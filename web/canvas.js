@@ -4,6 +4,7 @@ import {
   labelPositions,
   describeEnds,
 } from "./connections.js";
+import { renderInk } from "./ink.js";
 import { element, input } from "./reader.js";
 import {
   array,
@@ -1052,6 +1053,10 @@ class Studio {
 
   /** @param {HTMLButtonElement} card @param {Item} item */
   content(card, item) {
+    if (item.shape || item.points) {
+      renderInk(card, item);
+      return;
+    }
     const preview = this.previews.get(item.id);
     const heading = document.createElement("strong");
     const body = document.createElement("span");
@@ -1192,12 +1197,22 @@ class Studio {
         "Shift-click items or Shift-drag a box to select several. Drag empty space to pan. Use the wheel to zoom.";
       return;
     }
-    detail.textContent =
-      i.kind === "section"
-        ? "Moving a section moves its members. Removing it keeps them."
-        : (i.text ?? "Removing this placement keeps the project record.");
+    detail.textContent = this.itemDescription(i);
     this.geometry(this.current.data, i);
     this.showTarget(i);
+  }
+
+  /** @param {Item} i */
+  itemDescription(i) {
+    if (i.shape) {
+      return "Shape · " + i.shape;
+    }
+    if (i.points) {
+      return "Freehand stroke · " + i.points.length + " points";
+    }
+    return i.kind === "section"
+      ? "Moving a section moves its members. Removing it keeps them."
+      : (i.text ?? "Removing this placement keeps the project record.");
   }
 
   /** @param {Board} board @param {Item} i */

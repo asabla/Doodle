@@ -13,6 +13,7 @@ func Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /app.js", asset("app.js", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET /canvas.js", asset("canvas.js", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET /connections.js", asset("connections.js", "text/javascript; charset=utf-8"))
+	mux.HandleFunc("GET /ink.js", asset("ink.js", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET /board.js", asset("board.js", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET /canvas.css", asset("canvas.css", "text/css; charset=utf-8"))
 	mux.HandleFunc("GET /library.js", asset("library.js", "text/javascript; charset=utf-8"))

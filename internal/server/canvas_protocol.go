@@ -65,6 +65,10 @@ func placementFields(raw []byte, kind, project string) bool {
 	field := "text"
 
 	switch kind {
+	case "shape":
+		field = "shape"
+	case "stroke":
+		return f.exact("id", "kind", "x", "y", "width", "height", "points") && pointFields(raw)
 	case "note":
 		field = "noteId"
 	case "passage":
@@ -83,4 +87,21 @@ func placementFields(raw []byte, kind, project string) bool {
 	}
 
 	return f.exact("id", "kind", "x", "y", "width", "height", field)
+}
+
+func pointFields(raw []byte) bool {
+	var item struct {
+		Points []json.RawMessage `json:"points"`
+	}
+	if json.Unmarshal(raw, &item) != nil {
+		return false
+	}
+
+	for _, point := range item.Points {
+		if !names(point).exact("x", "y") {
+			return false
+		}
+	}
+
+	return true
 }

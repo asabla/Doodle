@@ -27,3 +27,29 @@ func TestInvalidCanvas(t *testing.T) {
 		}
 	}
 }
+
+func TestStrokeLimits(t *testing.T) {
+	points := make([]InkPoint, 2049)
+	for i := range points {
+		points[i] = InkPoint{X: i, Y: 10000}
+	}
+
+	item := Placement{ID: "ink", Kind: "stroke", Width: 80, Height: 90, Points: points[:2048]}
+	if !item.valid("north") {
+		t.Fatal("maximum path rejected")
+	}
+
+	for _, bad := range [][]InkPoint{nil, points[:1], points, {{}, {X: -1}}, {{}, {Y: 10001}}, {{}, {}}} {
+		item.Points = bad
+		if item.valid("north") {
+			t.Fatal("invalid path accepted", len(bad))
+		}
+	}
+
+	item.Points = points[:2]
+
+	item.Note = "attached"
+	if item.valid("north") {
+		t.Fatal("stroke accepted a note")
+	}
+}

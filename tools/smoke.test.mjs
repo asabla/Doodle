@@ -52,6 +52,7 @@ test(
       "app.js",
       "canvas.js",
       "board.js",
+      "ink.js",
       "connections.js",
       "canvas.css",
       "reader.js",
