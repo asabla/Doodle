@@ -1,6 +1,6 @@
 # Inspect local settings
 
-Run `doodle config show` for JSON. Add `--project DIR` to resolve the preferences for an existing directory. This inspects policy without starting a service, opening a database or loading any file from that directory. The CLI and local harness can read the same result. A future server must resolve it on the machine and omit private paths from browser responses.
+Run `doodle config show` for JSON. Add `--project DIR` to resolve the preferences for an existing directory. This inspects policy without starting a service, opening a database or loading any file from that directory. The CLI and local harness can read the same result. The [server](serve.md) resolves settings on startup and omits private paths from browser responses.
 
 ## Precedence
 

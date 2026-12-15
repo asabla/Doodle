@@ -13,13 +13,20 @@ import (
 
 const configUsage = "expected doodle config show [--project DIR] [--restricted] [--offline true|false] [--workers N] [--input-mib N] [--data-dir DIR] | reset | revoke --project DIR"
 
-func config(args []string, out io.Writer) error {
+func installation() (settings.Installation, error) {
 	dir, err := os.UserConfigDir()
 	if err != nil || !filepath.IsAbs(dir) {
-		return errors.New("set an absolute user configuration directory")
+		return settings.Installation{}, errors.New("set an absolute user configuration directory")
 	}
 
-	install := settings.Installation{Dir: filepath.Join(dir, "doodle"), Lookup: os.LookupEnv}
+	return settings.Installation{Dir: filepath.Join(dir, "doodle"), Lookup: os.LookupEnv}, nil
+}
+
+func config(args []string, out io.Writer) error {
+	install, err := installation()
+	if err != nil {
+		return err
+	}
 
 	switch {
 	case len(args) == 1 && args[0] == "reset":

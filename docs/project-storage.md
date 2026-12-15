@@ -1,6 +1,6 @@
 # Open a local project
 
-The [storage adapter](../internal/adapters/storage) uses SQLite for transactional metadata. Use it from the Go composition root. The installed bootstrap CLI and web server still have no project commands. They can build offline with an empty module cache. Run `make setup-go` once with network access before running the storage tests. This downloads and verifies the Go modules. Repeat after a pin changes.
+The [storage adapter](../internal/adapters/storage) uses SQLite for transactional metadata. Use it from the Go composition root. The [project server](serve.md) owns the writer lock. Run `make setup-storage` once with network access before building or running the storage tests. This downloads and verifies the Go modules. Repeat after a pin changes.
 
 ## Lifecycle
 

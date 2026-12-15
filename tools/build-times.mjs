@@ -14,7 +14,7 @@ function build(label) {
 }
 
 try {
-  for (const path of ["Makefile", "go.mod", "cmd", "internal", "web"]) {
+  for (const path of ["Makefile", "go.mod", "go.sum", "cmd", "internal", "web"]) {
     cpSync(path, join(cwd, path), { recursive: true });
   }
 

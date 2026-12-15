@@ -2,13 +2,14 @@
 
 A local research workspace for people and their tools. The first release will connect source material, notes and questions on a freeform canvas.
 
-This first build serves a connection check and reports its version. It does not open research projects yet.
+Create or open a [local project](docs/serve.md) and check its title and revision from a terminal or an approved browser tab. Import and editing are still in development.
 
 ## Run from a checkout
 
-Install Go 1.27.5 and GNU Make. Run this from the repository root.
+Install Go 1.27.5 and GNU Make. Run this from the repository root. Cache the pinned Go modules once with network access. Repeat after a dependency change.
 
 ```sh
+make setup-storage
 make dev
 ```
 
@@ -21,10 +22,10 @@ The default port is dynamic so two worktrees can run together. Use `make dev POR
 ```sh
 make build
 ./bin/doodle version
-./bin/doodle serve
+./bin/doodle serve --project ./north-sound --create 'North Sound'
 ```
 
-The Go compiler embeds the web files. You can move the executable to an empty directory on the same platform. The build uses the Go standard library and local assets. It needs no package install, JavaScript bundler or external service. Go caches unchanged packages between builds.
+The Go compiler embeds the web files. You can move the executable to an empty directory on the same platform. Omit `--create` to reopen the project. Build offline after `make setup-storage`. The binary includes SQLite and the web client. It needs no C compiler, Node installation or database server. Use `doodle licenses` for notices. Go caches unchanged packages between builds.
 
 Inspect [local settings](docs/settings.md) with `./bin/doodle config show`. A project directory can be selected for inspection without starting the server.
 
@@ -38,7 +39,7 @@ make -j4 check
 make -j4 verify
 ```
 
-Setup installs the pinned development tools in this worktree and downloads the Go modules for the [project storage tests](docs/project-storage.md) to the shared module cache. For full verification, install Chrome or Chromium. Set `CHROME_BIN` to its executable if it is outside the standard Linux or macOS locations. The checks run offline. The installed binary never invokes Node or launches a browser.
+Setup installs the pinned development tools in this worktree and downloads the Go modules for [project storage](docs/project-storage.md) to the shared module cache. For full verification, install Chrome or Chromium. Set `CHROME_BIN` to its executable if it is outside the standard Linux or macOS locations. The checks run offline. The installed binary never invokes Node or launches a browser.
 
 | Command | Use |
 | --- | --- |

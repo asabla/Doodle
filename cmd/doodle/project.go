@@ -1,0 +1,101 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/url"
+	"time"
+
+	"github.com/asabla/Doodle/internal/adapters/settings"
+	"github.com/asabla/Doodle/internal/adapters/storage"
+	"github.com/asabla/Doodle/internal/server"
+)
+
+type launch struct {
+	path, title          string
+	restricted, headless bool
+}
+
+func (l launch) open(ctx context.Context) (server.Project, io.Closer, error) {
+	install, err := installation()
+	if err != nil {
+		return server.Project{}, nil, err
+	}
+
+	opts := settings.Options{Project: l.path, Restricted: l.restricted}
+	if l.title != "" {
+		// A new directory cannot inherit trust granted to a previous project at this path.
+		opts = settings.Options{Restricted: true}
+	}
+
+	cfg, err := install.Resolve(opts)
+	if err != nil {
+		return server.Project{}, nil, err
+	}
+
+	var p *storage.Project
+	if l.title != "" {
+		p, err = storage.Create(l.path, l.title)
+	} else {
+		p, err = storage.Open(l.path, false)
+	}
+
+	if err != nil {
+		return server.Project{}, nil, err
+	}
+
+	info, err := p.Inspect(ctx)
+	if err != nil {
+		return server.Project{}, nil, errors.Join(err, p.Close())
+	}
+
+	return server.Project{
+		ID: info.ID, Title: info.Title, Revision: info.Revision, Format: info.Format,
+		Offline: cfg.Offline, Restricted: cfg.Restricted, Workers: cfg.Workers, Headless: l.headless,
+	}, p, nil
+}
+
+func owner(args []string, out io.Writer) error {
+	method, path := http.MethodPost, "/"+args[0]
+	switch {
+	case args[0] == "status" && len(args) == 2:
+		method = http.MethodGet
+	case args[0] == "approve" && len(args) == 3 && args[2] != "":
+		path += "/" + url.PathEscape(args[2])
+	case args[0] == "revoke" && len(args) == 2:
+	default:
+		return errors.New(usage)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	response, err := server.OwnerRequest(ctx, args[1], method, path)
+	if err != nil {
+		return errors.New("cannot reach project owner, check the owner file printed by doodle serve")
+	}
+
+	defer func() { _ = response.Body.Close() }()
+
+	if response.StatusCode == http.StatusNoContent && method == http.MethodPost {
+		return nil
+	}
+
+	if response.StatusCode == http.StatusInternalServerError {
+		return errors.New("owner rotation failed, stop and restart the server")
+	}
+
+	if response.StatusCode != http.StatusOK || method != http.MethodGet {
+		return errors.New("request refused, check the owner file and request a new code")
+	}
+
+	var project server.Project
+	if err := json.NewDecoder(response.Body).Decode(&project); err != nil {
+		return err
+	}
+
+	return json.NewEncoder(out).Encode(project)
+}

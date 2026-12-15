@@ -15,6 +15,7 @@ help:
 	  'make dev       Start a local server. Refresh after browser file edits.' \
 	  'make build     Embed the web client in bin/doodle.' \
 	  'make test      Run Go tests. Limit scope with PKG=./internal/server.' \
+	  'make setup-storage  Cache the Go modules for offline builds.' \
 	  'make setup-go  Install the pinned Go checks without npm.' \
 	  'make -j3 check-go PKG=./internal/server  Test, vet and lint one package.' \
 	  'make setup     Install pinned checks for this checkout.' \
@@ -27,9 +28,9 @@ help:
 	  'make fmt       Format Go source and imports.' \
 	  'make -j4 verify  Run all checks, including race and binary smoke tests.'
 
-.PHONY: setup-web setup-integration
+.PHONY: setup-web setup-integration setup-storage
 setup: setup-go setup-integration
-setup-integration: setup-web $(GITLEAKS)
+setup-integration: setup-storage setup-web $(GITLEAKS)
 setup-web:
 	npm ci --ignore-scripts --no-audit --no-fund
 
@@ -49,12 +50,16 @@ audit:
 
 release-check: verify audit
 
-setup-go: $(LINT)
+setup-go: setup-storage $(LINT)
+
+setup-storage:
 	go mod download
 	go mod verify
 
 $(LINT):
 	sh tools/install-lint.sh "$@"
+
+build dev: export GOPROXY := off
 
 dev:
 	go run -tags dev ./cmd/doodle serve --port $(PORT)
@@ -135,6 +140,7 @@ boundaries:
 
 smoke: build
 	node --test tools/smoke.test.mjs
+	node --test tools/project.test.mjs
 
 bench:
 	@node tools/build-times.mjs
