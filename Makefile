@@ -155,6 +155,7 @@ verify-integration: integrity check-ci contracts corpus boundaries smoke library
 .PHONY: installed-browser library-browser
 installed-browser: build
 	node --test tools/installed.test.mjs
+	node --test tools/offline.test.mjs
 
 library-browser: build
 	node --test --test-concurrency=1 tools/library.test.mjs tools/canvas.test.mjs

@@ -28,6 +28,16 @@ Run `make installed-browser` with Chromium and the browser test dependencies ava
 
 To check the failure path, use a disposable checkout. Remove `status.js` from the embed directive in `web/bundle.go` and run `make installed-browser`. The failure must identify `/status.js`. Discard the temporary checkout.
 
+## Follow a repeated passage through restart
+
+Run `make installed-browser` after setup. The fresh installation checks run first. To repeat the field log scenario alone, run `make build` and `node --test tools/offline.test.mjs`.
+
+The CLI imports the North Sound vessel log and prepares two sections and a shared note. The browser selects the second occurrence of “Holding position.” and connects it to a section and the note. The manifest line number and the original UTF-8 bytes determine the expected location. A competing CLI edit must survive a stale browser rename. After restart the same import key must return the original receipt. Removing the placement must leave the saved revision, note and original passage accessible.
+
+To check the failure path in a disposable copy, remove the `Next occurrence` action from `tools/offline.test.mjs`. The prefix length check must fail even though the quote is unchanged. Record the expected and actual byte offsets. Keep owner paths and tokens private.
+
+The test uses the local server with browser requests restricted to its loopback origin. It uses a note for the question. Web import, structured questions and host-level network isolation are outside this scenario.
+
 ## Protect main
 
 On 2026-12-14 GitHub reported that main was unprotected, required status checks were off and the repository ruleset list was empty. The integration received HTTP 403 for the branch protection endpoint and could not change the settings. A failed workflow alone does not block a merge here.

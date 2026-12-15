@@ -112,6 +112,7 @@ test("local verification and the three jobs run identical commands", () => {
     "go build -buildvcs=false -o bin/doodle ./cmd/doodle",
     "node --test tools/smoke.test.mjs",
     "node --test tools/installed.test.mjs",
+    "node --test tools/offline.test.mjs",
   ]) {
     assert.ok(local.includes(command), command);
   }
