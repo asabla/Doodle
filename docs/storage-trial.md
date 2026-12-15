@@ -1,6 +1,6 @@
 # Storage decision for the first local project
 
-Use SQLite for transactional metadata and ordinary immutable files for source bytes. Keep analytical engines optional. This is a proposed choice for [project storage](https://github.com/asabla/Doodle/issues/13). The application has no database dependency yet.
+Use SQLite for transactional metadata and ordinary immutable files for source bytes. Keep analytical engines optional. The [storage adapter](project-storage.md) implements this decision. The bootstrap command still builds independently of the driver.
 
 ## Restore trial
 

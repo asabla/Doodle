@@ -36,7 +36,7 @@ make -j4 check
 make -j4 verify
 ```
 
-Setup installs the pinned development tools in this worktree. For full verification, install Chrome or Chromium. Set `CHROME_BIN` to its executable if it is outside the standard Linux or macOS locations. The checks run offline. The installed binary never invokes Node or launches a browser.
+Setup installs the pinned development tools in this worktree and downloads the Go modules for the [project storage tests](docs/project-storage.md) to the shared module cache. For full verification, install Chrome or Chromium. Set `CHROME_BIN` to its executable if it is outside the standard Linux or macOS locations. The checks run offline. The installed binary never invokes Node or launches a browser.
 
 | Command | Use |
 | --- | --- |

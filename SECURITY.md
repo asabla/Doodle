@@ -12,7 +12,7 @@ Report a suspected disclosure privately to the repository maintainer, @asabla, u
 
 | Input | Purpose and license | Review point |
 | --- | --- | --- |
-| Go toolchain and standard library | Build the CLI and embedded server. BSD three-clause with bundled notices | The Go version is in go.mod. There are no external Go modules in the application. Review go.sum and extend the inventory before adding one. |
+| Go toolchain and standard library | Build the CLI and embedded server. BSD three-clause with bundled notices | The Go version is in go.mod. The bootstrap executable uses only the standard library. The storage adapter has a separate dependency inventory below. |
 | Local HTML, CSS and JavaScript | Embedded client | Check the explicit asset routes and embedded file list together. |
 | Node and npm | Development checks. MIT and Artistic-2.0 respectively, with bundled notices | See .node-version and packageManager. Never run dependency install scripts in CI. |
 | [npm inventory](security/npm.tsv) | TypeScript 7 checks types. TypeScript 6 supplies the ESLint API. ESLint, typescript-eslint and Stylistic inspect code. Prettier formats it. Stylelint and HTML Validate inspect assets. Playwright Core drives the local browser. js-yaml parses the workflow for tests. | Each row lists the installed path, version and license. Transitive packages support these tools. Optional packages are platform builds of the native TypeScript compiler. The lockfile records their parents and integrity hashes. |
@@ -20,6 +20,18 @@ Report a suspected disclosure privately to the repository maintainer, @asabla, u
 | govulncheck v1.11.0 | Online Go advisory check. BSD three-clause | Resolved through the Go module checksum system. No database or scanner ships in the CLI. |
 | Chrome or Chromium and host C compiler | Keyboard tests and race tests | Host tools vary by platform. They are outside the released binary. No runtime worker, database, model or native plugin ships today. |
 | GitHub checkout, setup-go and setup-node | Read-only CI provisioning. MIT | Review action source at the full commit ID and check the workflow against the approved digest. |
+
+## Storage dependencies
+
+The [SQLite adapter](docs/project-storage.md) uses modernc.org/sqlite v1.64.0 for transactions without a server or C compiler. It is exercised by Go tests. No driver is linked into the bootstrap command yet. See the [storage comparison](docs/storage-trial.md). Review [go.mod](go.mod) for selected versions and [go.sum](go.sum) for module and tool checksums. Both are pinned in the build input list. Run `go mod verify` and compare `go list -deps ./internal/adapters/storage` with `go list -deps ./cmd/doodle` before changing distribution.
+
+| Inputs | License and purpose |
+| --- | --- |
+| modernc.org/sqlite, libc, mathutil and memory | BSD three-clause. Translated SQLite engine, platform support, arithmetic and allocation. SQLite itself is public domain. |
+| github.com/google/uuid, github.com/remyoudompheng/bigfft and golang.org/x/sys | BSD three-clause. Identifier, arithmetic and OS support. |
+| github.com/dustin/go-humanize, github.com/mattn/go-isatty and github.com/ncruces/go-strftime | MIT. Formatting, terminal detection and date conversion in the driver dependency graph. |
+
+Before shipping a binary that imports the driver, include its LICENSE and LICENSE-3RD-PARTY.md from the pinned module. The latter includes inherited notices for Go, go-netdb, musl and NixOS components. Check the actual target and retain all required attributions. No vector extension is imported.
 
 ## Change and disclosure review
 
