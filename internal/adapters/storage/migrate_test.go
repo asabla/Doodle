@@ -106,7 +106,7 @@ func TestProcessLock(t *testing.T) {
 }
 
 func TestInterruptedMigration(t *testing.T) {
-	for _, at := range []string{"backup-create", "backup-copy", "backup-sync", "backup-link", "backup-unlink", "backup-ready", "schema-2", "version-2", "schema-3", "version-3", "schema-4", "version-4", "commit"} {
+	for _, at := range []string{"backup-create", "backup-copy", "backup-sync", "backup-link", "backup-unlink", "backup-ready", "schema-2", "version-2", "schema-3", "version-3", "schema-4", "version-4", "schema-5", "version-5", "commit"} {
 		t.Run(at, func(t *testing.T) {
 			dir := fixture(t)
 			path := filepath.Join(dir, database)
@@ -158,14 +158,7 @@ func checkRows(t *testing.T, path string, format int) {
 		t.Fatalf("version %d want %d: %v", version, format, err)
 	}
 
-	var tables int
-	if err := db.QueryRow("SELECT count(*) FROM sqlite_schema WHERE name IN ('research_changes','research_records')").Scan(&tables); err != nil || tables != map[bool]int{false: 0, true: 2}[format >= 3] {
-		t.Fatal("unexpected research table count", tables, err)
-	}
-
-	if err := db.QueryRow("SELECT count(*) FROM sqlite_schema WHERE name IN ('asset_versions','asset_inputs')").Scan(&tables); err != nil || tables != map[bool]int{false: 0, true: 2}[format >= 4] {
-		t.Fatal("unexpected asset table count", tables, err)
-	}
+	checkTables(t, db, format)
 
 	for query, want := range map[string]string{
 		"SELECT id||':'||title FROM project":                                      "p1:North",
@@ -265,5 +258,22 @@ func TestUpgradeExistingRevision(t *testing.T) {
 	changes, err := p.Changes(t.Context(), "p1", 0, 10)
 	if err != nil || len(changes) != 0 {
 		t.Fatal("upgrade invented history", changes, err)
+	}
+}
+
+func checkTables(t *testing.T, db query, format int) {
+	t.Helper()
+
+	var tables int
+	if err := db.QueryRow("SELECT count(*) FROM sqlite_schema WHERE name IN ('research_changes','research_records')").Scan(&tables); err != nil || tables != map[bool]int{false: 0, true: 2}[format >= 3] {
+		t.Fatal("unexpected research table count", tables, err)
+	}
+
+	if err := db.QueryRow("SELECT count(*) FROM sqlite_schema WHERE name IN ('asset_versions','asset_inputs')").Scan(&tables); err != nil || tables != map[bool]int{false: 0, true: 2}[format >= 4] {
+		t.Fatal("unexpected asset table count", tables, err)
+	}
+
+	if err := db.QueryRow("SELECT count(*) FROM sqlite_schema WHERE name IN ('citation_history')").Scan(&tables); err != nil || tables != map[bool]int{false: 0, true: 1}[format >= 5] {
+		t.Fatal("unexpected citations table count", tables, err)
 	}
 }

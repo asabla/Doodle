@@ -24,7 +24,10 @@ var addRecords string
 //go:embed migrations/000004_assets.sql
 var addAssets string
 
-var steps = []string{createProject, addRevision, addRecords, addAssets}
+//go:embed migrations/000005_citations.sql
+var addCitations string
+
+var steps = []string{createProject, addRevision, addRecords, addAssets, addCitations}
 
 // checkpoint lets the crash test stop the actual process between writes.
 type checkpoint func(string)
@@ -105,6 +108,13 @@ func validate(q query, version int) error {
 		var tables int
 		if err := q.QueryRow("SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('asset_versions','asset_inputs')").Scan(&tables); err != nil || tables != 2 {
 			return errors.New("incomplete asset schema")
+		}
+	}
+
+	if version >= 5 {
+		var tables int
+		if err := q.QueryRow("SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('citation_history')").Scan(&tables); err != nil || tables != 1 {
+			return errors.New("incomplete citations schema")
 		}
 	}
 
