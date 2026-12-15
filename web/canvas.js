@@ -25,6 +25,7 @@ import {
   record,
   removePlacement,
   text,
+  restoreView,
   worldPoint,
   zoomAt,
 } from "./board.js";
@@ -140,6 +141,7 @@ class Studio {
   /** @type {Map<string,Set<string>>} */ folds = new Map();
   /** @type {Set<string>} */ folded = new Set();
   /** @type {ReturnType<typeof foldedView>|undefined} */ view;
+  viewKey = "";
   /** @type {Map<string,Camera>} */ cameras = new Map();
   /** @type {Map<string,HTMLButtonElement>} */ nodes = new Map();
   /** @type {Map<string,Preview>} */ previews = new Map();
@@ -174,6 +176,11 @@ class Studio {
   /** @param {()=>Locator|undefined} passage */
   bind(passage) {
     const options = { signal: this.session.signal };
+    input("remember-view").addEventListener(
+      "change",
+      () => this.persistView(true),
+      options,
+    );
     button("boards").hidden = false;
     button("place-passage").hidden = false;
     button("place-note").hidden = !this.session.selected();
@@ -315,6 +322,7 @@ class Studio {
     this.folds.clear();
     this.folded.clear();
     this.cameras.clear();
+    this.resetView();
     this.pending = undefined;
     this.drag = undefined;
     element("marquee").hidden = true;
@@ -495,7 +503,10 @@ class Studio {
 
   /** @param {string} id */
   async open(id) {
-    const data = await this.call({ operation: "load", id, revision: 0 });
+    const [data, key] = await Promise.all([
+      this.call({ operation: "load", id, revision: 0 }),
+      this.viewAddress(id),
+    ]);
     if (this.session.signal.aborted) {
       return;
     }
@@ -519,7 +530,7 @@ class Studio {
       [...(this.folds.get(id) ?? [])].filter((key) => sections.has(key)),
     );
     this.folds.set(id, this.folded);
-    this.camera = this.cameras.get(id) ?? this.frame();
+    this.startView(id, key);
     this.previews.clear();
     this.paint();
     this.fetchPreviews();
@@ -596,6 +607,10 @@ class Studio {
       ) {
         throw new Error("Invalid revision");
       }
+      const viewKey = action === "new" ? await this.viewAddress(next.id) : "";
+      if (this.session.signal.aborted) {
+        return;
+      }
       this.track(action);
       this.current = { ...next, revision: next.revision + 1 };
       this.pending = undefined;
@@ -603,7 +618,7 @@ class Studio {
       if (action === "new") {
         this.folded = new Set();
         this.folds.set(next.id, this.folded);
-        this.camera = this.frame();
+        this.startView(next.id, viewKey);
         this.selected = "";
       }
       const menu = select("board-list");
@@ -1045,6 +1060,79 @@ class Studio {
     });
   }
 
+  /** @param {string} id */
+  async viewAddress(id) {
+    try {
+      const data = new TextEncoder().encode(JSON.stringify([this.project, id]));
+      const digest = await crypto.subtle.digest("SHA-256", data);
+      return (
+        "doodle.view.v1." +
+        Array.from(new Uint8Array(digest), (n) =>
+          n.toString(16).padStart(2, "0"),
+        ).join("")
+      );
+    } catch {
+      return "";
+    }
+  }
+
+  resetView() {
+    this.viewKey = "";
+    const toggle = input("remember-view");
+    toggle.checked = false;
+    toggle.disabled = true;
+    element("view-warning").textContent = "";
+  }
+
+  /** @param {string} id @param {string} key */
+  startView(id, key) {
+    this.resetView();
+    this.camera = this.cameras.get(id) ?? this.frame();
+    if (!key) {
+      return;
+    }
+    try {
+      const value = localStorage.getItem(key);
+      this.viewKey = key;
+      const toggle = input("remember-view");
+      toggle.disabled = false;
+      toggle.checked = value !== null;
+      if (value !== null && !this.cameras.has(id)) {
+        this.camera = restoreView(value, this.center());
+      }
+    } catch {
+      element("view-warning").textContent = "Saved view unavailable.";
+    }
+  }
+
+  persistView(toggleChanged = false) {
+    const toggle = input("remember-view");
+    if (!this.viewKey || (!toggleChanged && !toggle.checked)) {
+      return;
+    }
+    try {
+      if (!toggleChanged && localStorage.getItem(this.viewKey) === null) {
+        toggle.checked = false;
+        return;
+      }
+      if (toggle.checked) {
+        const center = worldPoint(this.camera, this.center());
+        localStorage.setItem(
+          this.viewKey,
+          JSON.stringify({ ...center, zoom: this.camera.zoom }),
+        );
+      } else {
+        localStorage.removeItem(this.viewKey);
+      }
+      element("view-warning").textContent = "";
+    } catch {
+      if (toggleChanged) {
+        toggle.checked = !toggle.checked;
+      }
+      element("view-warning").textContent = "Could not update browser storage.";
+    }
+  }
+
   center() {
     return {
       x: this.surface.clientWidth / 2,
@@ -1069,6 +1157,7 @@ class Studio {
     }
     this.camera = this.frame();
     this.transform();
+    this.persistView();
   }
 
   /** @param {number} scale @param {Point} [anchor] */
@@ -1078,6 +1167,7 @@ class Studio {
     }
     this.camera = zoomAt(this.camera, anchor, scale);
     this.transform();
+    this.persistView();
   }
 
   transform() {
@@ -1727,6 +1817,10 @@ class Studio {
     }
     this.move(e);
     this.drag = undefined;
+    if (drag.mode === "pan" && drag.moved) {
+      this.persistView();
+      return;
+    }
     if (drag.mode === "wire") {
       const to = this.dropTarget(e);
       this.clearWire();
@@ -1742,11 +1836,13 @@ class Studio {
       this.finishBox(this.current.data, a, b);
       return;
     }
-    if (!drag.moved && drag.id && this.selection.size > 1) {
-      this.choose(drag.id);
+    if (!drag.id) {
+      return;
     }
-    if (drag.moved && drag.id) {
+    if (drag.moved) {
       this.commit({ ...this.current, data: drag.data }, "edit");
+    } else if (this.selection.size > 1) {
+      this.choose(drag.id);
     }
   }
 

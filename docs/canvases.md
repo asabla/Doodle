@@ -105,3 +105,9 @@ Select a section and choose **Collapse**. The frame shows how many placements it
 Internal lines disappear while their endpoints are hidden. Lines that cross a collapsed boundary end at the visible section and have a dashed label. Select the label and choose **Show endpoints** to expand the relevant sections and inspect the actual placements before editing the line. The stored endpoints never change when you collapse, expand or move a section.
 
 Selection boxes and Select All operate on visible items. A move still translates every descendant once. Removing a collapsed frame keeps its members and removes only lines attached to that frame. Expand a section before resizing it or assigning a new member to it.
+
+## Remember a view
+
+Select **Remember view** to keep the centre and zoom for this board after a reload. Clear the checkbox to delete the saved view. This is off by default. It does not save selections or collapsed sections and never creates a board revision.
+
+The browser stores three numbers under a hash of the project and board IDs. The hash does not encrypt the data. Other tabs and future servers at the same origin can read it. Use the same browser profile, host and port to restore it. A new approval is still required. Clearing site data removes all saved views for that origin.

@@ -116,6 +116,19 @@
   background: var(--paper);
   box-shadow: 0 2px 6px #102e2a15;
 }
+#camera label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 6px;
+  font-size: 13px;
+}
+#view-warning:not(:empty) {
+  position: absolute;
+  bottom: 100%;
+  background: var(--paper);
+  padding: 6px;
+}
 #camera button {
   border: none;
 }
