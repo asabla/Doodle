@@ -41,6 +41,13 @@ func (p *Project) Mutate(ctx context.Context, c research.Command, at time.Time) 
 		return saved, err
 	}
 
+	// A replay must still work if the user has since removed the line.
+	if c.Origin != (research.CanvasLine{}) {
+		if err := checkLine(tx, c); err != nil {
+			return research.Record{}, err
+		}
+	}
+
 	next, err := candidate(tx, c)
 	if err != nil {
 		return research.Record{}, err

@@ -32,6 +32,7 @@ const (
 	readRecords
 	readLibrary
 	editCanvas
+	promoteLinks
 )
 
 type grant struct {
@@ -63,8 +64,12 @@ func (a *access) request(w http.ResponseWriter, r *http.Request) {
 	a.code = code
 
 	scope := metadataOnly
-	if r.URL.Path == canvasSession {
+
+	switch r.URL.Path {
+	case canvasSession:
 		scope = editCanvas
+	case linkSession:
+		scope = promoteLinks
 	}
 
 	a.pending = grant{scope: scope, token: token, until: a.now().Add(time.Minute)}
@@ -83,7 +88,7 @@ func (a *access) authorize(code string, scope permission) bool {
 		return false
 	}
 
-	if (scope == editCanvas) != (a.pending.scope == editCanvas) {
+	if (scope >= editCanvas || a.pending.scope >= editCanvas) && scope != a.pending.scope {
 		return false
 	}
 

@@ -59,10 +59,15 @@ type Command struct {
 	Kind                  Kind
 	Text                  string
 	From, To              Ref
+	Origin                CanvasLine `json:",omitzero"`
 }
 
 func (c Command) Validate() error {
 	if !token(c.Actor) || !token(c.Key) || !token(c.Target.Project) {
+		return ErrInvalid
+	}
+
+	if c.Origin != (CanvasLine{}) && !c.validPromotion() {
 		return ErrInvalid
 	}
 

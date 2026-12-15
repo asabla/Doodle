@@ -34,7 +34,7 @@ func canvas(args []string, in io.Reader, out io.Writer) error {
 	defer func() { _ = res.Body.Close() }()
 
 	if res.StatusCode != http.StatusOK {
-		return errors.New("canvas unavailable, check --canvases and owner access")
+		return errors.New("canvas unavailable, check --canvases, owner access and --records for relationships")
 	}
 
 	body, err := io.ReadAll(io.LimitReader(res.Body, server.CanvasLimit+1))

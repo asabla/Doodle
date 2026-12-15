@@ -135,6 +135,10 @@ func (p *Project) Canvas(ctx context.Context, ref research.Ref, revision int64) 
 	row := p.db.QueryRowContext(ctx, `SELECT revision,title,document,digest FROM canvas_revisions
  WHERE canvas_id=? AND (?=0 OR revision=?) ORDER BY revision DESC LIMIT 1`, ref.ID, revision, revision)
 
+	return readCanvas(row, ref)
+}
+
+func readCanvas(row *sql.Row, ref research.Ref) (research.CanvasRevision, error) {
 	var (
 		data, saved []byte
 		title       string
@@ -189,4 +193,30 @@ func (p *Project) Canvases(ctx context.Context, project, after string) ([]resear
 	}
 
 	return list, rows.Err()
+}
+
+func checkLine(tx *sql.Tx, c research.Command) error {
+	ref := research.Ref{Project: c.Target.Project, ID: c.Origin.Board}
+	row := tx.QueryRow(`SELECT revision,title,document,digest FROM canvas_revisions
+ WHERE canvas_id=? ORDER BY revision DESC LIMIT 1`, ref.ID)
+
+	latest, err := readCanvas(row, ref)
+	if err != nil {
+		return err
+	}
+
+	if latest.Revision != c.Origin.Revision {
+		return research.Conflict{Current: latest.Revision}
+	}
+
+	if !c.MatchesLine(latest.Document) {
+		return research.ErrInvalid
+	}
+
+	return nil
+}
+
+// Backlinks returns one page of active incoming relationships in ID order.
+func (p *Project) Backlinks(ctx context.Context, target research.Ref, after string) ([]research.Record, error) {
+	return p.ListRecords(ctx, target.Project, RecordFilter{Kind: research.Relationship, Incoming: target.ID, After: after, Limit: 100})
 }
