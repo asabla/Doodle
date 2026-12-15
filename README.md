@@ -26,6 +26,8 @@ make build
 
 The Go compiler embeds the web files. You can move the executable to an empty directory on the same platform. The build uses the Go standard library and local assets. It needs no package install, JavaScript bundler or external service. Go caches unchanged packages between builds.
 
+Inspect [local settings](docs/settings.md) with `./bin/doodle config show`. A project directory can be selected for inspection without starting the server.
+
 ## Check a change
 
 Use Linux or macOS on x86-64 or ARM64 for the full check suite. Install Node.js from `.node-version`, npm, curl, tar, a SHA-256 utility and a C compiler for race detection. On Windows use WSL for these development commands.
