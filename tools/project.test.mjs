@@ -847,6 +847,7 @@ test(
     const grant = await post("/api/link-session", "", null);
     cli(["approve-canvas", owner, grant.code], "", 1);
     cli(["approve-library", owner, grant.code], "", 1);
+    cli(["approve-manage-links", owner, grant.code], "", 1);
     cli(["approve-links", owner, grant.code]);
     const result = await post(path, grant.token, promotion);
     assert.equal(result.kind, "relationship");
@@ -863,7 +864,71 @@ test(
       predicate: "compares with",
     });
     assert.equal(ownerLink.relationship.predicate, "compares with");
+    const archive = {
+      ...base,
+      operation: "archiveRelationship",
+      id: result.relationship.id,
+      key: "archive",
+      expectedRevision: 1,
+      fromId,
+      toId,
+    };
+    const restore = {
+      ...archive,
+      operation: "restoreRelationship",
+      key: "restore",
+      expectedRevision: 2,
+    };
+    const archived = { ...query, operation: "archivedBacklinks" };
+    for (const action of [archive, restore, archived]) {
+      await post(path, grant.token, action, 403);
+    }
+    const manager = await post("/api/manage-links-session", "", null);
+    cli(["approve-links", owner, manager.code], "", 1);
+    cli(["approve-canvas", owner, manager.code], "", 1);
+    cli(["approve-manage-links", owner, manager.code]);
+    for (const bad of [
+      { id: fromId },
+      { fromId: toId, toId: fromId },
+      { fromId: undefined },
+      { toId: null },
+      { expectedRevision: 0 },
+      { expectedRevision: Number.MAX_SAFE_INTEGER },
+      { key: "" },
+      { predicate: "uses" },
+      { actor: "owner" },
+    ]) {
+      assert.equal(request({ ...archive, ...bad }, 2).code, "invalidRequest");
+    }
+    const hidden = await post(path, manager.token, archive);
+    assert.deepEqual(hidden, {
+      ...result,
+      relationship: { ...result.relationship, revision: 2, archived: true },
+    });
+    assert.deepEqual(request(query).items, [ownerLink.relationship]);
+    assert.deepEqual(request(archived).items, [hidden.relationship]);
+    assert.deepEqual(
+      await post(path, manager.token, archived),
+      request(archived),
+    );
+    assert.deepEqual(request({ ...archived, after: archive.id }).items, []);
+    assert.equal(request(archive, 2).code, "conflict");
+    const active = request(restore);
+    assert.deepEqual(active, {
+      ...result,
+      relationship: { ...result.relationship, revision: 3, archived: false },
+    });
+    assert.deepEqual(await post(path, manager.token, archive), hidden);
+    assert.deepEqual(request(archived).items, []);
+    assert.deepEqual(
+      request(query).items.find((item) => item.id === archive.id),
+      active.relationship,
+    );
+    const map = request({ ...load, id: "map" });
+    assert.equal(map.revision, 1);
+    assert.equal(map.document.edges[0].id, "edge");
     cli(["revoke", owner]);
+    await post(path, manager.token, archive, 403);
     await post(path, grant.token, promotion, 403);
     await post("/api/v1/canvas", token, move, 403);
     await service.stop();
@@ -882,6 +947,7 @@ test(
     );
     cli(["canvas", second.owner], JSON.stringify(query), 1);
     cli(["canvas", second.owner], JSON.stringify(promotion), 1);
+    cli(["canvas", second.owner], JSON.stringify(archive), 1);
     const missing = await fetch(new URL("/api/canvas-session", second.url), {
       method: "POST",
       headers: { Origin: second.url.origin },

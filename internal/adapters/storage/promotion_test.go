@@ -59,7 +59,7 @@ func TestPromoteCanvasLine(t *testing.T) {
 	c.Origin.Revision = 2
 	rejectPromotion(t, next, c, research.ErrInvalid)
 
-	got, err := next.Backlinks(t.Context(), source, "")
+	got, err := next.Backlinks(t.Context(), source, "", false)
 	if err != nil || len(got) != 1 || got[0] != shared {
 		t.Fatal(got, err)
 	}

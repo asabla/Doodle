@@ -217,6 +217,6 @@ func checkLine(tx *sql.Tx, c research.Command) error {
 }
 
 // Backlinks returns one page of active incoming relationships in ID order.
-func (p *Project) Backlinks(ctx context.Context, target research.Ref, after string) ([]research.Record, error) {
-	return p.ListRecords(ctx, target.Project, RecordFilter{Kind: research.Relationship, Incoming: target.ID, After: after, Limit: 100})
+func (p *Project) Backlinks(ctx context.Context, target research.Ref, after string, archived bool) ([]research.Record, error) {
+	return p.ListRecords(ctx, target.Project, RecordFilter{Kind: research.Relationship, Incoming: target.ID, Archived: archived, After: after, Limit: 100})
 }

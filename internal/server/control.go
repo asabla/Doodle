@@ -108,6 +108,7 @@ func (c *control) handler(a *access) http.Handler {
 	if a.project.canvasBrowser() {
 		mux.HandleFunc("POST /approve-canvas/{code}", a.approval(editCanvas))
 		mux.HandleFunc("POST /approve-links/{code}", a.approval(promoteLinks))
+		mux.HandleFunc("POST /approve-manage-links/{code}", a.approval(manageLinks))
 	}
 
 	mux.HandleFunc("POST /revoke", func(w http.ResponseWriter, _ *http.Request) {
