@@ -276,6 +276,17 @@
           <span id="view-warning" role="status"></span>
         </div>
       </div>
+      <aside id="canvas-reader" aria-label="Read beside canvas" hidden>
+        <div>
+          <strong id="material-kind"></strong>
+          <button type="button" id="close-material">Close material</button>
+        </div>
+        <article
+          id="material-body"
+          aria-label="Selected material"
+          tabindex="0"
+        ></article>
+      </aside>
       <aside id="properties" aria-label="Placement details">
         <div id="recovery" hidden>
           <p>Unsaved changes are held in this tab.</p>
@@ -286,6 +297,7 @@
         <h2 id="detail-title">Canvas</h2>
         <p id="detail"></p>
         <div id="local-actions" hidden>
+          <button type="button" id="read-beside" hidden>Open beside</button>
           <button type="button" id="fold-section" hidden>Collapse</button>
           <button type="button" id="wrap">Group in section</button>
           <button id="edit-label" type="button">Edit text</button>

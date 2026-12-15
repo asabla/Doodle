@@ -4,6 +4,7 @@ import {
   labelPositions,
   describeEnds,
 } from "./connections.js";
+import { CanvasReader } from "./canvas-reader.js";
 import { Relationships } from "./relationships.js";
 import { Sketch, renderInk } from "./ink.js";
 import { element, input } from "./reader.js";
@@ -176,6 +177,9 @@ class Studio {
     );
     this.token = token;
     this.project = project;
+    this.reader = new CanvasReader(project, (path, body, signal) =>
+      this.post(path, body, signal),
+    );
     this.session = session;
   }
 
@@ -239,6 +243,19 @@ class Studio {
   actions(options) {
     /** @type {Record<string,()=>void>} */
     const controls = {
+      "read-beside": () => {
+        const item = this.item();
+        if (item && !this.blocked()) {
+          this.reader.open(item);
+        }
+      },
+      "close-material": () => {
+        this.reader.close();
+        (button("read-beside").hidden
+          ? this.surface
+          : button("read-beside")
+        ).focus();
+      },
       "new-board": () => this.create(),
       "drop-item": () => {
         if (this.incoming) {
@@ -319,6 +336,7 @@ class Studio {
 
   close() {
     this.reads?.abort();
+    this.reader.close();
     this.links.clear();
     dialog().close();
     this.drawMode(false);
@@ -376,6 +394,7 @@ class Studio {
     }
     this.drawMode(false);
     this.reads?.abort();
+    this.reader.close();
     this.stopConnecting();
     this.incoming = undefined;
     element("studio").hidden = true;
@@ -520,6 +539,7 @@ class Studio {
     if (data.id !== id || data.kind !== "canvas") {
       throw new Error("Wrong canvas");
     }
+    this.reader.close();
     this.current = {
       id,
       data: readBoard(data.document, this.project),
@@ -624,6 +644,7 @@ class Studio {
       this.connecting = "";
       if (action === "new") {
         this.folded = new Set();
+        this.reader.close();
         this.folds.set(next.id, this.folded);
         this.startView(next.id, viewKey);
         this.selected = "";
@@ -637,6 +658,7 @@ class Studio {
       }
       menu.value = next.id;
       const retained = new Set(next.data.items.map((i) => i.id));
+      this.reader.retain(retained);
       for (const id of this.previews.keys()) {
         if (!retained.has(id)) {
           this.previews.delete(id);
@@ -1398,6 +1420,7 @@ class Studio {
     const many = this.selection.size > 1;
     element("target").replaceChildren();
     this.describe(i, edge, many);
+    button("read-beside").hidden = !(i?.locator || i?.noteId);
     button("remove").textContent = edge ? "Remove line" : "Remove";
     this.links.show(
       this.current,
@@ -1569,36 +1592,8 @@ class Studio {
 
   /** @param {Item} i @param {AbortSignal} signal @returns {Promise<Preview>} */
   async preview(i, signal) {
-    if (i.locator) {
-      const data = await this.post("/passage", i.locator, signal);
-      const locator = record(data.locator);
-      if (
-        Object.entries(i.locator).some(
-          ([field, value]) => locator[field] !== value,
-        )
-      ) {
-        throw new Error("Wrong target");
-      }
-      return { heading: text(data.origin), body: previewText(data.quote) };
-    }
-    const data = await this.post(
-      "",
-      {
-        version: 1,
-        projectId: this.project,
-        operation: "readNote",
-        id: i.noteId,
-      },
-      signal,
-    );
-    const note = record(data.note);
-    if (note.id !== i.noteId || note.projectId !== this.project) {
-      throw new Error("Wrong note");
-    }
-    return {
-      heading: "Shared note · r" + integer(note.revision),
-      body: previewText(note.text),
-    };
+    const material = await this.reader.read(i, signal);
+    return { heading: material.heading, body: previewText(material.body) };
   }
 
   /** @param {{signal:AbortSignal}} options */

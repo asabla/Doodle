@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createInterface } from "node:readline";
 import test from "node:test";
@@ -90,7 +91,9 @@ async function setup(t, links = false) {
     await page.locator("#board-label").fill(value);
     await click("Save");
   }
-  return { page, load, call, login, click, label, saved, errors };
+  const editNote = (id, value) =>
+    cli(["edit", owner, projectId, id, "1", "update"], value);
+  return { page, load, call, login, click, label, saved, errors, editNote };
 }
 
 test(
@@ -341,6 +344,95 @@ test(
       .waitFor();
     assert.deepEqual(backlinks(), links);
     assert.deepEqual(load(id).document.edges, []);
+    assert.deepEqual(errors, []);
+  },
+);
+
+test(
+  "read an exact repeated passage and the latest note beside the board",
+  { timeout: 45000 },
+  async (t) => {
+    const { page, load, click, label, saved, errors, editNote } =
+      await setup(t);
+    await click("Place note");
+    await click("New canvas");
+    await label("Compare");
+    await saved(1);
+    const id = await page.locator("#board-list").inputValue();
+    await click("Place here");
+    await saved(2);
+    await page
+      .locator(".note")
+      .getByText(/Station H07/)
+      .waitFor();
+    const updated = "Clock check\n" + "Shift entry ".repeat(440) + "End of log";
+    editNote(load(id).document.items[0].noteId, updated);
+    const pane = page.locator("#material-body");
+    await click("Open beside");
+    await pane.getByText("Shared note · r2").waitFor();
+    assert.equal(await pane.locator("p").textContent(), updated);
+    await click("Back to reader");
+    assert.equal(await pane.textContent(), "");
+    await click("Search project");
+    await page.getByLabel("Exact phrase").fill("Holding position.");
+    await click("Search");
+    await page.getByRole("button", { name: /vessel-log.txt/ }).click();
+    await click("Next occurrence");
+    await click("Place passage");
+    await click("Place here");
+    await saved(3);
+    await page.locator(".passage").getByText("Holding position.").waitFor();
+    await page.getByRole("button", { name: "Open beside" }).focus();
+    await page.keyboard.press("Enter");
+    await pane.locator("mark").waitFor();
+    const original = readFileSync(
+      "testdata/north-sound/inputs/vessel-log.txt",
+      "utf8",
+    );
+    const prefix = original.slice(0, original.lastIndexOf("Holding position."));
+    assert.equal(await pane.locator("p").textContent(), original);
+    assert.equal(
+      await pane
+        .locator("mark")
+        .evaluate((node) => node.previousSibling.textContent),
+      prefix,
+    );
+    assert.match(
+      await pane.locator("small").innerText(),
+      new RegExp("Bytes " + Buffer.byteLength(prefix) + "–"),
+    );
+    const board = await page.locator("#board-area").boundingBox();
+    assert.ok(
+      board.width > 500 &&
+        board.x + board.width <= (await pane.boundingBox()).x,
+    );
+    await click("Close material");
+    assert.equal(await pane.textContent(), "");
+    assert.equal(
+      await page.evaluate(() => document.activeElement.id),
+      "read-beside",
+    );
+
+    // A different occurrence can have identical text and the same file hash.
+    await page.route(
+      "**/api/v1/passage",
+      async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        const first = original.indexOf(data.quote);
+        data.before = original.slice(0, first);
+        data.after = original.slice(first + data.quote.length);
+        await route.fulfill({ response, json: data });
+      },
+      { times: 1 },
+    );
+    await click("Open beside");
+    await pane.getByText(/Cannot verify/).waitFor();
+    assert.equal(await pane.locator("mark").count(), 0);
+    await click("Reload");
+    await saved(3);
+    await page.locator("#canvas-reader").waitFor({ state: "hidden" });
+    assert.equal(load(id).revision, 3);
     assert.deepEqual(errors, []);
   },
 );

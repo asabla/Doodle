@@ -111,8 +111,8 @@ function parsePage(data, project) {
   };
 }
 
-/** @param {unknown} value @param {Locator} locator @param {string} phrase @param {number} count */
-async function verify(value, locator, phrase, count) {
+/** @param {unknown} value @param {Locator} locator */
+export async function verifyPassage(value, locator) {
   const data = object(value);
   const actual = object(data.locator);
   if (Object.entries(locator).some(([k, v]) => actual[k] !== v)) {
@@ -120,29 +120,19 @@ async function verify(value, locator, phrase, count) {
   }
   const before = string(data.before);
   const quote = string(data.quote);
-  const text = before + quote + string(data.after);
+  const after = string(data.after);
+  const text = before + quote + after;
   const digest = await crypto.subtle.digest("SHA-256", encoder.encode(text));
   const hex = Array.from(new Uint8Array(digest), (n) =>
     n.toString(16).padStart(2, "0"),
   ).join("");
   if (
     hex !== locator.sha256 ||
-    quote !== phrase ||
+    !quote ||
     encoder.encode(before).length !== locator.startByte ||
     locator.startByte + encoder.encode(quote).length !== locator.endByte
   ) {
     throw new Error("Changed content");
-  }
-  const positions = [];
-  for (
-    let at = text.indexOf(phrase);
-    at >= 0;
-    at = text.indexOf(phrase, at + phrase.length)
-  ) {
-    positions.push(at);
-  }
-  if (positions.length !== count || positions[0] !== before.length) {
-    throw new Error("Changed matches");
   }
   const info =
     "Captured " +
@@ -155,12 +145,42 @@ async function verify(value, locator, phrase, count) {
     " v" +
     string(data.parserVersion);
   return {
+    before,
+    quote,
+    after,
+    origin: string(data.origin),
+    info,
+  };
+}
+
+/** @param {unknown} value @param {Locator} locator @param {string} phrase @param {number} count */
+async function verify(value, locator, phrase, count) {
+  const { before, quote, after, info, origin } = await verifyPassage(
+    value,
+    locator,
+  );
+  if (quote !== phrase) {
+    throw new Error("Changed content");
+  }
+  const text = before + quote + after;
+  const positions = [];
+  for (
+    let at = text.indexOf(phrase);
+    at >= 0;
+    at = text.indexOf(phrase, at + phrase.length)
+  ) {
+    positions.push(at);
+  }
+  if (positions.length !== count || positions[0] !== before.length) {
+    throw new Error("Changed matches");
+  }
+  return {
     locator,
     positions,
     phrase,
     text,
     info,
-    origin: string(data.origin),
+    origin,
   };
 }
 

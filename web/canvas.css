@@ -525,3 +525,58 @@
   color: var(--paper);
   background: var(--accent);
 }
+
+#canvas-reader {
+  display: grid;
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr);
+  border-left: 1px solid var(--line);
+  background: var(--paper);
+}
+#canvas-reader > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+}
+#material-body {
+  padding: 20px;
+}
+#material-body h2 {
+  font-size: 1.15rem;
+}
+#material-body small {
+  white-space: pre-line;
+  font: 12px/1.6 system-ui;
+}
+#material-body mark {
+  background: light-dark(#ffe59a, #735217);
+  color: var(--ink);
+}
+#read-beside {
+  color: var(--paper);
+  background: var(--accent);
+}
+@media (width >= 1100px) {
+  #studio:has(#canvas-reader:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) clamp(340px, 31vw, 560px) clamp(
+        235px,
+        19vw,
+        300px
+      );
+  }
+}
+@media (741px <= width < 1100px) {
+  #studio:has(#canvas-reader:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) 40%;
+  }
+  #canvas-reader:not([hidden]) + #properties {
+    display: none;
+  }
+}
+@media (width <= 740px) {
+  #canvas-reader {
+    height: 45vh;
+  }
+}
