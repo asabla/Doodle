@@ -49,6 +49,7 @@ Setup installs the pinned development tools in this worktree and downloads the G
 | `make -j4 check` | Run both test suites and the type checker |
 | `make regression` | Run Go tests, saved fuzz inputs and the [offline reference cases](docs/regression.md) |
 | `make smoke` | Run two packaged servers from a directory without source files |
+| `make installed-browser` | Check two isolated installations and a restart in Chromium |
 | `make -j4 verify` | Include vet, formatting, static checks, the race detector and smoke tests |
 | `make bench` | Measure clean, unchanged, Go edit and embedded CSS builds in an isolated copy with a temporary Go cache |
 
