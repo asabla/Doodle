@@ -8,6 +8,9 @@ import {
   moveGroup,
   members,
   enclosed,
+  drawFrame,
+  wrapFrame,
+  insertFrame,
   stackCards,
   placeNear,
   readBoard,
@@ -130,7 +133,7 @@ class Studio {
   /** @type {Map<string,Preview>} */ previews = new Map();
   /** @type {Camera} */ camera = { x: 0, y: 0, zoom: 1 };
   /** @type {Item|undefined} */ incoming;
-  /** @type {{pointer:number,origin:Point,camera:Camera,data:Board,id:string,moved:boolean,box:boolean}|undefined} */ drag;
+  /** @type {{pointer:number,origin:Point,camera:Camera,data:Board,id:string,moved:boolean,box:boolean,resize:boolean}|undefined} */ drag;
   /** @type {AbortController|undefined} */ reads;
   busy = false;
   /** @type {Set<string>} */ selection = new Set();
@@ -143,6 +146,7 @@ class Studio {
   set selected(id) {
     this.selection = new Set(id ? [id] : []);
   }
+  drawing = false;
   connecting = "";
   surface = element("surface");
   world = element("world");
@@ -218,6 +222,8 @@ class Studio {
       "reload-board": () => this.refresh(),
       "add-text": () => this.insert("text"),
       "add-section": () => this.insert("section"),
+      "draw-frame": () => this.drawMode(!this.drawing),
+      wrap: () => this.wrap(),
       connect: () => this.connect(),
       "edit-label": () => this.editLabel(),
       reverse: () => this.reverse(),
@@ -242,6 +248,7 @@ class Studio {
   close() {
     this.reads?.abort();
     dialog().close();
+    this.drawMode(false);
     this.token = "";
     this.current = undefined;
     this.pending = undefined;
@@ -288,6 +295,7 @@ class Studio {
     if (this.busy || this.pending) {
       return;
     }
+    this.drawMode(false);
     this.reads?.abort();
     this.connecting = "";
     this.incoming = undefined;
@@ -348,6 +356,7 @@ class Studio {
     if (this.busy || this.session.signal.aborted) {
       return;
     }
+    this.drawMode(false);
     this.busy = true;
     this.controls();
     operation()
@@ -603,7 +612,13 @@ class Studio {
     if (!this.busy && this.current) {
       menu.value = this.current.id;
     }
-    for (const id of ["rename-board", "add-text", "add-section", "connect"]) {
+    for (const id of [
+      "rename-board",
+      "add-text",
+      "add-section",
+      "draw-frame",
+      "connect",
+    ]) {
       button(id).disabled = disabled || !this.current;
     }
     button("connect").setAttribute(
@@ -665,7 +680,55 @@ class Studio {
     });
   }
 
+  /** @param {boolean} active */
+  drawMode(active) {
+    if (this.drawing && !active && !this.blocked()) {
+      this.saved();
+    }
+    this.drawing = active;
+    this.surface.classList.toggle("drawing", active);
+    button("draw-frame").setAttribute("aria-pressed", String(active));
+    if (active) {
+      this.connecting = "";
+      this.controls();
+      status("Drag around whole items to group them. Escape cancels.");
+      this.surface.focus();
+    }
+  }
+
+  wrap() {
+    if (!this.current) {
+      return;
+    }
+    const frame = wrapFrame(this.current.data, this.selection);
+    if (!frame) {
+      status("Select items with the same parent that fit in a section.");
+      return;
+    }
+    this.nameFrame(frame);
+  }
+
+  /** @param {NonNullable<ReturnType<typeof wrapFrame>>} frame */
+  nameFrame(frame) {
+    const count = frame.ids.size;
+    ask(
+      "Name section · " +
+        count +
+        (count === 1 ? " direct member" : " direct members"),
+      "",
+      (text) => {
+        this.change((board) => {
+          const item = { ...this.card("section", { text }), ...frame.bounds };
+          insertFrame(board, item, frame.ids);
+          this.selected = item.id;
+        });
+      },
+      4096,
+    );
+  }
+
   connect() {
+    this.drawMode(false);
     if (this.connecting) {
       this.connecting = "";
       this.saved();
@@ -838,6 +901,7 @@ class Studio {
 
   transform() {
     const { x, y, zoom } = this.camera;
+    this.placeGrip(this.item());
     this.world.style.transform =
       "translate(" + x + "px," + y + "px) scale(" + zoom + ")";
     this.surface.style.backgroundPosition = x + "px " + y + "px";
@@ -994,8 +1058,29 @@ class Studio {
     }
   }
 
+  /** @param {Item|undefined} item */
+  placeGrip(item) {
+    const grip = element("grip");
+    grip.hidden = !item;
+    if (item) {
+      const { x, y, zoom } = this.camera;
+      grip.style.left = x + (item.x + item.width) * zoom + "px";
+      grip.style.top = y + (item.y + item.height) * zoom + "px";
+    }
+  }
+
   decorate() {
+    const item = this.item();
+    this.placeGrip(item);
+    const group =
+      this.current && item?.kind === "section"
+        ? descendants(this.current.data, item.id)
+        : new Set();
     for (const node of this.world.querySelectorAll("button")) {
+      node.classList.toggle(
+        "member",
+        group.has(node.dataset.key) && node.dataset.key !== item?.id,
+      );
       node.setAttribute(
         "aria-pressed",
         String(this.selection.has(node.dataset.key ?? "")),
@@ -1014,6 +1099,7 @@ class Studio {
     );
     element("local-actions").hidden = !i && !edge && !many;
     element("geometry").hidden = !i;
+    button("wrap").hidden = Boolean(edge);
     button("reverse").hidden = !edge;
     button("edit-label").hidden = many || Boolean(i && !i.text);
   }
@@ -1224,9 +1310,23 @@ class Studio {
     if (this.blocked() || !this.current || e.button !== 0 || !e.isPrimary) {
       return;
     }
+    e.preventDefault();
+    if (this.drawing) {
+      this.capture(e, "", true, false);
+      return;
+    }
+    if (e.target === element("grip") && this.item() && !this.connecting) {
+      this.surface.focus();
+      this.capture(e, this.selected, false, true);
+      return;
+    }
+    this.selectPointer(e);
+  }
+
+  /** @param {PointerEvent} e */
+  selectPointer(e) {
     const node = this.focusTarget(e);
     const id = node?.dataset.key ?? "";
-    e.preventDefault();
     if (this.connecting || node?.classList.contains("edge")) {
       this.choose(id);
       return;
@@ -1239,6 +1339,14 @@ class Studio {
     if (!box && !this.selection.has(id)) {
       this.choose(id);
     }
+    this.capture(e, id, box, false);
+  }
+
+  /** @param {PointerEvent} e @param {string} id @param {boolean} box @param {boolean} resize */
+  capture(e, id, box, resize) {
+    if (!this.current) {
+      return;
+    }
     this.surface.setPointerCapture(e.pointerId);
     this.drag = {
       pointer: e.pointerId,
@@ -1247,6 +1355,7 @@ class Studio {
       data: this.current.data,
       id,
       moved: false,
+      resize,
       box,
     };
   }
@@ -1273,6 +1382,10 @@ class Studio {
       rect.style.height = Math.abs(y) + "px";
       return;
     }
+    if (drag.resize) {
+      this.resize(x / drag.camera.zoom, y / drag.camera.zoom);
+      return;
+    }
     if (!drag.id) {
       this.camera = {
         x: drag.camera.x + x,
@@ -1296,6 +1409,33 @@ class Studio {
       moved,
     );
     this.reposition(drag.data, moved);
+    this.placeGrip(drag.data.items.find((i) => i.id === this.selected));
+  }
+
+  /** @param {number} dx @param {number} dy */
+  resize(dx, dy) {
+    const drag = this.drag;
+    const source = this.item();
+    if (!drag || !source || !this.current) {
+      return;
+    }
+    const item = {
+      ...source,
+      width: Math.max(48, Math.min(32768, source.width + Math.round(dx))),
+      height: Math.max(48, Math.min(32768, source.height + Math.round(dy))),
+    };
+    const board = this.current.data;
+    drag.data = {
+      ...board,
+      items: board.items.map((i) => (i.id === item.id ? item : i)),
+    };
+    const card = this.node(item.id);
+    if (card) {
+      card.style.width = item.width + "px";
+      card.style.height = item.height + "px";
+    }
+    this.reposition(drag.data, new Set([item.id]));
+    this.placeGrip(item);
   }
 
   /** @param {PointerEvent} e */
@@ -1308,11 +1448,20 @@ class Studio {
     this.drag = undefined;
     if (drag.box && drag.moved) {
       element("marquee").hidden = true;
-      this.selection = enclosed(
-        this.current.data,
-        worldPoint(drag.camera, drag.origin),
-        worldPoint(drag.camera, this.point(e)),
-      );
+      const a = worldPoint(drag.camera, drag.origin);
+      const b = worldPoint(drag.camera, this.point(e));
+      if (this.drawing) {
+        this.drawMode(false);
+        this.saved();
+        const frame = drawFrame(this.current.data, a, b);
+        if (frame) {
+          this.nameFrame(frame);
+        } else {
+          status("Draw a section between 48 and 32,768 units on each side.");
+        }
+        return;
+      }
+      this.selection = enclosed(this.current.data, a, b);
       this.decorate();
       this.inspect();
     }
@@ -1330,9 +1479,11 @@ class Studio {
       return;
     }
     element("marquee").hidden = true;
+    this.drawMode(false);
     this.camera = this.drag.camera;
     this.drag = undefined;
     this.paint();
+    this.saved();
   }
 
   /** @param {KeyboardEvent} event */
@@ -1372,6 +1523,7 @@ class Studio {
   /** @param {KeyboardEvent} event */
   keyboard(event) {
     if (event.key === "Escape") {
+      this.drawMode(false);
       if (this.drag) {
         this.cancel(this.drag.pointer);
       } else if (!this.connecting && !this.blocked()) {

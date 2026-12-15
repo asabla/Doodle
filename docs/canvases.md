@@ -59,3 +59,11 @@ Run `make library-browser` with the integration tools installed. The browser tes
 Shift-click a card or section to toggle its selection. Shift-drag from empty space in either direction to select items fully inside the rectangle. Press Escape to cancel the gesture or clear a completed selection. With focus on the board, use Shift+Space to toggle an item and Control+A or Command+A to select all items.
 
 Drag any selected item or press an arrow key to move the selection in one revision. A selected section moves its descendants exactly once even if they are selected too. **Bring to front** and **Send to back** reorder cards while keeping section slots and the relative order of selected cards. **Remove** deletes only selected placements and their incident lines. Undo restores the prior arrangement. With focus on the board, use Control+Z or Command+Z to undo and add Shift to redo.
+
+## Draw and resize sections
+
+Choose **Draw section**, drag a rectangle and check the number of direct members before naming it. Only fully enclosed top-level items join the new section. Existing groups keep their members. To create a frame without grouping anything, use **Add section**.
+
+For keyboard access, select items and choose **Group in section**. It wraps selected siblings and their descendants, including nested sections. Items from different parents must first be assigned to the same parent in the side panel. Selecting a section highlights its members.
+
+Drag the square at the lower right of a selected item to resize it, or use **Width**, **Height** and **Apply**. The top left stays fixed. Resizing across another item never changes membership. Escape cancels an active drag.

@@ -279,3 +279,73 @@ export function stackCards(board, ids, front) {
     i.kind === "section" ? i : (ordered[index++] ?? i),
   );
 }
+
+/** @param {Board} board @param {Point} a @param {Point} b */
+export function drawFrame(board, a, b) {
+  const x = Math.round(Math.min(a.x, b.x));
+  const y = Math.round(Math.min(a.y, b.y));
+  const right = Math.round(Math.max(a.x, b.x));
+  const bottom = Math.round(Math.max(a.y, b.y));
+  const width = right - x;
+  const height = bottom - y;
+  if (
+    Math.abs(x) > 1000000 ||
+    Math.abs(y) > 1000000 ||
+    width < 48 ||
+    width > 32768 ||
+    height < 48 ||
+    height > 32768
+  ) {
+    return;
+  }
+  const ids = enclosed(board, { x, y }, { x: right, y: bottom });
+  for (const item of board.items) {
+    if (item.parent) {
+      ids.delete(item.id);
+    }
+  }
+  return { bounds: { x, y, width, height }, ids };
+}
+
+// Wrap siblings without flattening nested groups or capturing nearby material.
+/** @param {Board} board @param {Set<string>} selected */
+export function wrapFrame(board, selected) {
+  const included = members(board, selected);
+  const roots = board.items.filter(
+    (i) => selected.has(i.id) && (!i.parent || !included.has(i.parent)),
+  );
+  const parent = roots[0]?.parent;
+  if (!roots.length || roots.some((i) => i.parent !== parent)) {
+    return;
+  }
+  const items = board.items.filter((i) => included.has(i.id));
+  const a = {
+    x: Math.min(...items.map((i) => i.x)) - 32,
+    y: Math.min(...items.map((i) => i.y)) - 58,
+  };
+  const b = {
+    x: Math.max(...items.map((i) => i.x + i.width)) + 32,
+    y: Math.max(...items.map((i) => i.y + i.height)) + 32,
+  };
+  const frame = drawFrame(board, a, b);
+  if (!frame) {
+    return;
+  }
+  return {
+    bounds: { ...frame.bounds, ...(parent ? { parent } : {}) },
+    ids: new Set(roots.map((i) => i.id)),
+  };
+}
+
+/** @param {Board} board @param {Item} frame @param {Set<string>} ids */
+export function insertFrame(board, frame, ids) {
+  for (const i of board.items) {
+    if (ids.has(i.id)) {
+      i.parent = frame.id;
+    }
+  }
+  const index = frame.parent
+    ? board.items.findIndex((i) => i.id === frame.parent) + 1
+    : 0;
+  board.items.splice(index, 0, frame);
+}

@@ -315,3 +315,28 @@
   gap: 6px;
   margin-top: 8px;
 }
+
+#grip {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  transform: translate(-50%, -50%);
+  cursor: nwse-resize;
+  background: var(--paper);
+  border: 3px solid var(--accent);
+  border-radius: 4px;
+}
+#world .member {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--accent);
+}
+#draw-frame[aria-pressed="true"] {
+  color: var(--paper);
+  background: var(--accent);
+}
+#surface.drawing,
+#surface.drawing #world button,
+#surface.drawing #grip {
+  cursor: crosshair;
+}

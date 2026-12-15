@@ -307,3 +307,54 @@ test(
     assert.deepEqual(errors, []);
   },
 );
+
+async function dragBetween(page, x, y, dx, dy, cancel = false) {
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y + dy, { steps: 5 });
+  if (cancel) {
+    await page.keyboard.press("Escape");
+  }
+  await page.mouse.up();
+}
+
+test(
+  "draw a section then resize over another card without changing its membership",
+  { timeout: 45000 },
+  async (t) => {
+    const { page, read, click, saved, label, errors } = await openBoard(t, [
+      card("inside", -220, -45),
+      card("outside", 60, -45),
+    ]);
+    const box = await page.locator(".placement").first().boundingBox();
+    await click("Draw section");
+    await dragBetween(page, box.x - 40, box.y - 70, 250, 195);
+    await page.getByText("Name section · 1 direct member").waitFor();
+    await label("Ship time");
+    await saved(2);
+    assert.equal(await page.locator(".member").count(), 1);
+    const first = read();
+    assert.equal(first.items[1].parent, first.items[0].id);
+    await click("Zoom in");
+    const grip = await page.locator("#grip").boundingBox();
+    await dragBetween(page, grip.x + 8, grip.y + 8, 324, 48, true);
+    assert.deepEqual(read(), first);
+    await dragBetween(page, grip.x + 8, grip.y + 8, 324, 48);
+    await saved(3);
+    const second = read();
+    assert.equal(second.items[0].width, 520);
+    assert.equal(second.items[0].height, 235);
+    assert.deepEqual(second.items.slice(1), first.items.slice(1));
+    await click("Group in section");
+    await label("Timing");
+    await saved(4);
+    const nested = read();
+    assert.equal(nested.items[1].parent, nested.items[0].id);
+    assert.equal(nested.items[2].parent, nested.items[1].id);
+    assert.equal(nested.items[3].parent, undefined);
+    await click("Undo");
+    await saved(5);
+    assert.deepEqual(read(), second);
+    assert.deepEqual(errors, []);
+  },
+);

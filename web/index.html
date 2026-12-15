@@ -224,6 +224,9 @@
         <button id="drop-item" hidden type="button">Place here</button>
         <button id="add-text" type="button">Add text</button>
         <button id="add-section" type="button">Add section</button>
+        <button type="button" aria-pressed="false" id="draw-frame">
+          Draw section
+        </button>
         <button id="connect" type="button" aria-pressed="false">Connect</button>
         <span class="rule"></span>
         <button id="undo" type="button">Undo</button>
@@ -238,6 +241,7 @@
         >
           <div id="world"></div>
           <div id="marquee" hidden></div>
+          <div id="grip" hidden title="Drag to resize"></div>
           <div id="empty-board"></div>
         </section>
         <div id="camera">
@@ -257,6 +261,7 @@
         <h2 id="detail-title">Canvas</h2>
         <p id="detail"></p>
         <div id="local-actions" hidden>
+          <button type="button" id="wrap">Group in section</button>
           <button id="edit-label" type="button">Edit text</button>
           <button id="reverse" type="button">Reverse</button>
           <button id="remove" type="button">Remove</button>
