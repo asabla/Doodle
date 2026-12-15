@@ -45,6 +45,7 @@ function enableAccess() {
   const option = document.querySelector("#manage-access");
   const editor = document.querySelector("#editor");
   const library = document.querySelector("#library");
+  const questions = document.querySelector("#question-access");
   const notes = document.querySelector("#notes");
   const inspect = document.querySelector("#inspect");
   const message = document.querySelector("#message");
@@ -57,6 +58,7 @@ function enableAccess() {
     !(option instanceof HTMLElement) ||
     !(editor instanceof HTMLButtonElement) ||
     !(library instanceof HTMLButtonElement) ||
+    !(questions instanceof HTMLButtonElement) ||
     !(notes instanceof HTMLButtonElement) ||
     !message
   ) {
@@ -73,6 +75,7 @@ function enableAccess() {
       request,
       library,
       notes,
+      questions,
       editor,
       links,
       manage,
@@ -102,6 +105,7 @@ function enableAccess() {
     begin(manage.checked ? "approve-manage-links" : "approve-links");
   });
   request.addEventListener("click", () => begin("approve"));
+  questions.addEventListener("click", () => begin("approve-questions"));
   notes.addEventListener("click", () => begin("approve-records"));
   library.addEventListener("click", () => begin("approve-library"));
   /** @param {string} command */
@@ -139,10 +143,22 @@ function enableAccess() {
             approval === "approve-library" || canvas
               ? await import("./library.js")
               : null;
+          const queue =
+            approval === "approve-questions"
+              ? await import("./questions.js")
+              : null;
           const session = openReader(token, project, (reason) => {
             message.textContent = reason;
-            (canvas ? editor : search ? library : notes).focus();
+            (queue
+              ? questions
+              : canvas
+                ? editor
+                : search
+                  ? library
+                  : notes
+            ).focus();
           });
+          queue?.enableQuestions(token, project.id, session);
           const selection = search?.enableLibrary(token, project.id, session);
           if (canvas && selection) {
             canvas.enableCanvas(
@@ -179,7 +195,10 @@ function enableAccess() {
 
 /** @param {string} command */
 async function getCode(command) {
-  const path = canvasPaths.get(command) ?? "/api/session";
+  const path =
+    command === "approve-questions"
+      ? "/api/question-session"
+      : (canvasPaths.get(command) ?? "/api/session");
   const response = await fetch(path, {
     method: "POST",
     redirect: "error",

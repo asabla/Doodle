@@ -50,6 +50,7 @@ test(
     for (const path of [
       "",
       "app.js",
+      "questions.js",
       "canvas.js",
       "board.js",
       "ink.js",
