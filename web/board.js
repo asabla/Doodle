@@ -313,14 +313,18 @@ export function endpoints(a, b) {
 }
 
 // Search the visible neighborhood first. Sections can sit behind cards.
-/** @param {Board} board @param {Item} item @param {Point} center */
-export function placeNear(board, item, center) {
+/** @param {Board} board @param {Item} item @param {Point} center @param {boolean} [reserveContents] */
+export function placeNear(board, item, center, reserveContents = false) {
   /** @param {number} n */
-  const clamp = (n) => Math.max(-1000000, Math.min(1000000, Math.round(n)));
+  const clamp = (n) =>
+    reserveContents
+      ? Math.round(n)
+      : Math.max(-1000000, Math.min(1000000, Math.round(n)));
   item.x = clamp(center.x - item.width / 2);
   item.y = clamp(center.y - item.height / 2);
   const peers = board.items.filter(
-    (i) => (item.kind === "section") === (i.kind === "section"),
+    (i) =>
+      reserveContents || (item.kind === "section") === (i.kind === "section"),
   );
   for (const [col, row] of /** @type {[number,number][]} */ ([
     [0, 0],
@@ -335,6 +339,15 @@ export function placeNear(board, item, center) {
   ])) {
     const x = clamp(item.x + col * (item.width + 64));
     const y = clamp(item.y + row * (item.height + 48));
+    // A group also needs valid coordinates for its children.
+    if (
+      reserveContents &&
+      (Math.min(x, y) < -1000000 ||
+        x + item.width > 1000000 ||
+        y + item.height > 1000000)
+    ) {
+      continue;
+    }
     if (
       peers.every(
         (i) =>
@@ -346,9 +359,10 @@ export function placeNear(board, item, center) {
     ) {
       item.x = x;
       item.y = y;
-      return;
+      return true;
     }
   }
+  return false;
 }
 
 /** @param {Board} board @param {Point} a @param {Point} b */

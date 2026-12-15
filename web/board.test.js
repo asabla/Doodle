@@ -202,3 +202,25 @@ test("restore the canvas centre in a different window and reject damaged views",
     assert.throws(() => restoreView(data, center));
   }
 });
+
+test("comparison reserves room for children and refuses a crowded or out-of-range view", () => {
+  const frame = { kind: "section", width: 660, height: 264 };
+  const center = { x: 0, y: 0 };
+  const board = {
+    items: [{ kind: "text", x: -25, y: -25, width: 50, height: 50 }],
+  };
+  assert.ok(placeNear(board, frame, center, true));
+  assert.ok(frame.x > 25);
+  board.items[0] = {
+    kind: "text",
+    x: -2000,
+    y: -2000,
+    width: 4000,
+    height: 4000,
+  };
+  assert.equal(placeNear(board, frame, center, true), false);
+  assert.equal(
+    placeNear(board, frame, { x: 2000000, y: 2000000 }, true),
+    false,
+  );
+});

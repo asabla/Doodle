@@ -210,6 +210,7 @@ test(
     assert.ok(
       (await right.locator("small").textContent()).includes(b.versionId),
     );
+    assert.ok(await page.locator("#place-comparison").isHidden());
     const rect = await left.boundingBox();
     assert.ok(
       rect.width > 400 && rect.x + rect.width <= (await right.boundingBox()).x,

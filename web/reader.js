@@ -571,6 +571,7 @@ function populate(dialog, query) {
     ["adjust-passage", "Select passage"],
     ["open-comparison", "Open comparison"],
     ["save-comparison", "Save comparison"],
+    ["place-comparison", "Place comparison"],
     ["pin-original", "Pin passage"],
     ["unpin-original", "Unpin passage"],
     ["copy-pinned", "Copy pinned reference"],
