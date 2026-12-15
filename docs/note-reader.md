@@ -51,4 +51,12 @@ Open an original, choose the exact passage and select **Pin passage**. The searc
 
 Use **Go to pinned passage** to return to its highlight. **Copy pinned reference** copies the left selection. **Copy reference** copies the current one. If the browser blocks copying, use the JSON field in that pane. The same actions are available from **Commands**.
 
-**Back to notes** restores any pinned note. Return to search to resume the comparison. **Unpin passage** clears the pinned source. A comparison lasts for the current reader session. Closing the reader or losing access clears both panes.
+**Back to notes** restores any pinned note. Return to search to resume the comparison. **Unpin passage** clears the pinned source. Closing the reader or losing access clears both panes.
+
+## Reopen a comparison
+
+With both selections visible, choose **Save comparison**. Keep the downloaded `doodle-comparison.json` file private. It contains project, source and version IDs, digests and byte ranges. It contains no source text, search terms or access token. Saving is explicit. Closing the reader leaves the downloaded file on disk.
+
+Open the same project with library access, choose **Search project**, then **Open comparison**. Both commands also work from **Commands**. Select the unmodified file. Doodle checks both exact versions and byte ranges before replacing either selection. If either check fails, the current pair stays visible. Check the project and the availability of both originals. Starting a new search cancels a pending open.
+
+The file holds two text selections. It cannot grant access, restore search history or replace a missing original. Verification checks the references against the project. It does not authenticate the person who made the file.

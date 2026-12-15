@@ -280,3 +280,125 @@ test(
     assert.deepEqual(errors, []);
   },
 );
+
+test(
+  "save two exact references, then verify both before changing either pane",
+  { timeout: 45000 },
+  async (t) => {
+    const { browser, owner, url, command } = await browserProject(t, []);
+    const id = JSON.parse(command(["status", owner])).id;
+    const add = (key, text) =>
+      JSON.parse(command(["add", owner, id, key, "-"], text)).entries[0]
+        .receipt;
+    const prefix = "Åland · Signal\r\nVessel 𝄞 ";
+    const a = add("ship", prefix + "Signal at 08:41");
+    const b = add("station", "Receiver at 08:39");
+    const page = await browser.newPage({
+      viewport: { width: 1440, height: 840 },
+    });
+    page.setDefaultTimeout(5000);
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const click = (name) =>
+      page.getByRole("button", { name, exact: true }).click();
+    async function enter() {
+      await page.goto(url);
+      await click("Request library access");
+      await page.getByText(/approve-library OWNER_FILE/).waitFor();
+      const code = (await page.locator("#message").innerText()).match(
+        /OWNER_FILE (\w+)/,
+      )[1];
+      command(["approve-library", owner, code]);
+      await click("Check approval");
+      await click("Search project");
+    }
+    const query = page.getByLabel("Exact phrase");
+    const left = page.locator("#pinned-original mark");
+    const right = page.locator("#original mark");
+    async function search(phrase) {
+      await query.fill(phrase);
+      await query.press("Enter");
+      await page.locator("#hits button").click();
+      await right.waitFor();
+    }
+    await enter();
+    await search("Signal");
+    await click("Next occurrence");
+    await click("Pin passage");
+    await search("Receiver");
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      click("Save comparison"),
+    ]);
+    const buffer = readFileSync(await download.path());
+    const view = JSON.parse(buffer.toString("utf8"));
+    assert.doesNotMatch(
+      buffer.toString("utf8"),
+      /Signal|Receiver|stdin|08:41|08:39/,
+    );
+    assert.equal(view.pinned.versionId, a.versionId);
+    assert.equal(view.current.versionId, b.versionId);
+    assert.equal(view.pinned.startByte, Buffer.byteLength(prefix));
+    command(["revoke", owner]);
+    await enter();
+    assert.ok(await page.locator("#save-comparison").isHidden());
+    const open = async (data) => {
+      const [chooser] = await Promise.all([
+        page.waitForEvent("filechooser"),
+        click("Open comparison"),
+      ]);
+      await chooser.setFiles({
+        name: "view.json",
+        mimeType: "application/json",
+        buffer: data,
+      });
+    };
+    await open(buffer);
+    await page.getByText(/Saved comparison opened/).waitFor();
+    assert.equal(await left.textContent(), "Signal");
+    assert.equal(await right.textContent(), "Receiver");
+    assert.equal(
+      await page.locator("#pinned-bytes").textContent(),
+      "Bytes " +
+        Buffer.byteLength(prefix) +
+        "–" +
+        (Buffer.byteLength(prefix) + 5),
+    );
+    assert.equal(await page.locator("#comparison-file").inputValue(), "");
+    await search("08:39");
+    const invalid = {
+      ...view,
+      pinned: view.current,
+      current: { ...view.pinned, sha256: "0".repeat(64) },
+    };
+    await open(Buffer.from(JSON.stringify(invalid)));
+    await page.getByText(/Cannot open comparison/).waitFor();
+    assert.equal(await left.textContent(), "Signal");
+    assert.equal(await right.textContent(), "08:39");
+    assert.equal(await query.inputValue(), "08:39");
+
+    // Hold one of the reads until a new search supersedes the saved pair.
+    const held = Promise.withResolvers();
+    await page.route("**/api/v1/passage", (route) => held.resolve(route), {
+      times: 1,
+    });
+    await open(buffer);
+    const route = await held.promise;
+    const cancelled = page.waitForEvent(
+      "requestfailed",
+      (request) => request === route.request(),
+    );
+    await search("08:41");
+    await cancelled;
+    await route.abort();
+    assert.equal(await left.textContent(), "Signal");
+    assert.equal(await right.textContent(), "08:41");
+    assert.equal(await page.locator("#comparison-status").textContent(), "");
+    command(["revoke", owner]);
+    await open(buffer);
+    await page.getByText(/access ended/i).waitFor();
+    assert.equal(await left.count(), 0);
+    assert.equal(await right.count(), 0);
+    assert.deepEqual(errors, []);
+  },
+);
