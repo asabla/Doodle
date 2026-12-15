@@ -8,18 +8,30 @@ func decodeCanvas(data []byte, project string) (canvasCommand, bool) {
 		return c, false
 	}
 
+	return c, c.validFields(data)
+}
+
+func (c canvasCommand) validFields(data []byte) bool {
 	f := names(data)
 
 	switch c.Operation {
+	case "promote":
+		return f.exact("version", "operation", "projectId", "id", "key", "expectedRevision", "edgeId", "fromId", "toId", "predicate") && c.promotion("owner").Validate() == nil
+	case "backlinks":
+		return f.exact("version", "operation", "projectId", "id", "after") && identifier.MatchString(c.ID) && c.validAfter()
 	case "list":
-		return c, f.exact("version", "operation", "projectId", "after") && (c.After == "" || identifier.MatchString(c.After))
+		return f.exact("version", "operation", "projectId", "after") && c.validAfter()
 	case "load":
-		return c, f.exact("version", "operation", "projectId", "id", "revision") && identifier.MatchString(c.ID) && c.Revision >= 0 && c.Revision <= maxRevision
+		return f.exact("version", "operation", "projectId", "id", "revision") && identifier.MatchString(c.ID) && c.Revision >= 0 && c.Revision <= maxRevision
 	case "save":
-		return c, f.exact("version", "operation", "projectId", "id", "key", "expectedRevision", "document") && c.Valid() && canvasFields(data, c)
+		return f.exact("version", "operation", "projectId", "id", "key", "expectedRevision", "document") && c.Valid() && canvasFields(data, c)
 	}
 
-	return c, false
+	return false
+}
+
+func (c canvasCommand) validAfter() bool {
+	return c.After == "" || identifier.MatchString(c.After)
 }
 
 // Decoding into structs alone would silently accept duplicate keys,

@@ -678,10 +678,12 @@ test(
       if (status === 200) return response.json();
     };
     const ordinary = await post("/api/session", "", null);
+    cli(["approve-links", owner, ordinary.code], "", 1);
     cli(["approve-canvas", owner, ordinary.code], "", 1);
     cli(["approve-library", owner, ordinary.code]);
     await post("/api/v1/canvas", ordinary.token, load, 403);
     const { token, code } = await post("/api/canvas-session", "", null);
+    cli(["approve-links", owner, code], "", 1);
     cli(["approve-library", owner, code], "", 1);
     cli(["approve-canvas", owner, code]);
     assert.deepEqual(await post("/api/v1/canvas", token, load), first);
@@ -769,7 +771,73 @@ test(
       ).kind,
       "error",
     );
+    const fromId = cli(["note", owner, projectId, "first"], "Ship").note.id;
+    const toId = cli(["note", owner, projectId, "second"], "Clock").note.id;
+    const note = (id, noteId) => ({
+      id,
+      noteId,
+      kind: "note",
+      width: 160,
+      height: 100,
+      x: 0,
+      y: 0,
+    });
+    request({
+      ...create,
+      id: "map",
+      key: "map",
+      document: {
+        title: "Map",
+        items: [note("a", fromId), note("b", toId)],
+        edges: [{ id: "edge", from: "a", to: "b" }],
+      },
+    });
+    const promotion = {
+      ...base,
+      id: "map",
+      operation: "promote",
+      key: "link",
+      expectedRevision: 1,
+      edgeId: "edge",
+      fromId,
+      toId,
+      predicate: "uses",
+    };
+    const query = { ...base, id: toId, operation: "backlinks", after: "" };
+    const path = "/api/v1/canvas";
+    await post(path, token, promotion, 403);
+    await post(path, token, query, 403);
+    for (const bad of [
+      { actor: "owner" },
+      { predicate: " " },
+      { fromId: toId },
+      { edgeId: null },
+      { expectedRevision: 0 },
+      { predicate: "å".repeat(129) },
+    ]) {
+      assert.equal(request({ ...promotion, ...bad }, 2).code, "invalidRequest");
+    }
+    const grant = await post("/api/link-session", "", null);
+    cli(["approve-canvas", owner, grant.code], "", 1);
+    cli(["approve-library", owner, grant.code], "", 1);
+    cli(["approve-links", owner, grant.code]);
+    const result = await post(path, grant.token, promotion);
+    assert.equal(result.kind, "relationship");
+    assert.deepEqual(result, await post(path, grant.token, promotion));
+    assert.deepEqual(request(query).items, [result.relationship]);
+    assert.deepEqual(await post(path, grant.token, query), request(query));
+    assert.deepEqual(
+      request({ ...query, after: result.relationship.id }).items,
+      [],
+    );
+    const ownerLink = request({
+      ...promotion,
+      key: "owner-link",
+      predicate: "compares with",
+    });
+    assert.equal(ownerLink.relationship.predicate, "compares with");
     cli(["revoke", owner]);
+    await post(path, grant.token, promotion, 403);
     await post("/api/v1/canvas", token, move, 403);
     await service.stop();
     const second = await start(t, binary, opts, "--canvases", "--headless");
@@ -781,6 +849,8 @@ test(
       cli(["canvas", second.owner], JSON.stringify({ ...load, id: "drawing" })),
       drawn,
     );
+    cli(["canvas", second.owner], JSON.stringify(query), 1);
+    cli(["canvas", second.owner], JSON.stringify(promotion), 1);
     const missing = await fetch(new URL("/api/canvas-session", second.url), {
       method: "POST",
       headers: { Origin: second.url.origin },

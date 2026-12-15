@@ -132,6 +132,7 @@ func handler(host, version string, session *access) http.Handler {
 
 		if session.project.canvasBrowser() {
 			mux.HandleFunc("POST "+canvasSession, session.request)
+			mux.HandleFunc("POST "+linkSession, session.request)
 			mux.HandleFunc("POST "+canvasPath, session.browserCanvas)
 		}
 

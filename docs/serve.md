@@ -45,4 +45,4 @@ A client uses same-origin JSON POST requests with the approved tab's bearer head
 
 Run `make smoke` to compare the three approvals on one project. Run `make race PKG=./internal/server` to exercise revocation while reading.
 
-See [canvas access](canvases.md#approve-a-canvas-editor) for the separate editor approval. Read-only grants cannot edit boards.
+See [canvas access](canvases.md#approve-a-canvas-editor) for the separate editor approval. Read-only grants cannot edit boards. Only [relationship approval](relationships.md) lets a browser create named relationships or read their predicates.

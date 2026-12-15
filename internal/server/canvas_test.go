@@ -20,19 +20,28 @@ func (b revokedBody) Read(p []byte) (int, error) {
 }
 
 func TestCanvasRevocationBeforeCommit(t *testing.T) {
-	a := &access{now: time.Now, project: Project{ID: "north"}}
-	a.active = grant{scope: editCanvas, token: "tab", until: time.Now().Add(time.Minute)}
-	body := revokedBody{reader: strings.NewReader(`{"version":1,"projectId":"north","operation":"save","id":"map","key":"first","expectedRevision":0,"document":{"title":"Before","items":[],"edges":[]}}`), revoke: a.revoke}
-	req := httptest.NewRequest(http.MethodPost, "http://"+local+canvasPath, body)
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer tab")
-	req.Header.Set("Origin", "http://"+local)
+	for _, tc := range []struct {
+		scope  permission
+		fields string
+	}{
+		{editCanvas, `"operation":"save","id":"map","key":"first","expectedRevision":0,"document":{"title":"Before","items":[],"edges":[]}`},
+		{promoteLinks, `"operation":"promote","id":"map","key":"first","expectedRevision":1,"edgeId":"e","fromId":"a","toId":"b","predicate":"names"`},
+	} {
+		a := testAPI(t)
+		a.active = grant{scope: tc.scope, token: "tab", until: time.Now().Add(time.Minute)}
+		data := `{"version":1,"projectId":"` + a.project.ID + `",` + tc.fields + `}`
+		body := revokedBody{reader: strings.NewReader(data), revoke: a.revoke}
+		req := httptest.NewRequest(http.MethodPost, "http://"+local+canvasPath, body)
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer tab")
+		req.Header.Set("Origin", "http://"+local)
 
-	w := httptest.NewRecorder()
-	a.browserCanvas(w, req)
+		w := httptest.NewRecorder()
+		a.browserCanvas(w, req)
 
-	if w.Code != http.StatusForbidden || w.Body.Len() != 0 {
-		t.Fatal(w.Code)
+		if w.Code != http.StatusForbidden || w.Body.Len() != 0 {
+			t.Fatal(tc.scope, w.Code)
+		}
 	}
 }
 
