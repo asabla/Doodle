@@ -84,14 +84,16 @@ func (a *access) canvas(w http.ResponseWriter, r *http.Request, lock sync.Locker
 }
 
 type canvasCommand struct {
-	Version   int    `json:"version"`
-	Operation string `json:"operation"`
-	After     string `json:"after"`
-	Revision  int64  `json:"revision"`
-	Edge      string `json:"edgeId"`
-	From      string `json:"fromId"`
-	To        string `json:"toId"`
-	Predicate string `json:"predicate"`
+	Version   int                   `json:"version"`
+	Operation string                `json:"operation"`
+	After     string                `json:"after"`
+	Revision  int64                 `json:"revision"`
+	Edge      string                `json:"edgeId"`
+	From      string                `json:"fromId"`
+	To        string                `json:"toId"`
+	Predicate string                `json:"predicate"`
+	NoteID    string                `json:"noteId"`
+	Locator   *research.TextLocator `json:"locator"`
 	research.CanvasEdit
 }
 
@@ -111,6 +113,8 @@ func (a *access) runCanvas(ctx context.Context, c canvasCommand, actor string) (
 		}
 
 		return reply{"version": 1, "projectId": c.Project, "kind": "relationship", "relationship": relationship(r)}, nil
+	case "placements":
+		return c.placements(ctx, store)
 	case "backlinks":
 		return c.backlinks(ctx, store)
 	case "list":

@@ -792,6 +792,33 @@ test(
         edges: [{ id: "edge", from: "a", to: "b" }],
       },
     });
+    const lookup = {
+      version: 1,
+      projectId,
+      operation: "placements",
+      after: "",
+      noteId: fromId,
+    };
+    const locations = request(lookup);
+    assert.deepEqual(locations, {
+      version: 1,
+      kind: "placements",
+      projectId,
+      items: [{ id: "map", title: "Map", revision: 1, placementIds: ["a"] }],
+      next: "",
+    });
+    assert.deepEqual(await post("/api/v1/canvas", token, lookup), locations);
+    assert.deepEqual(request({ ...lookup, after: "map" }).items, []);
+    for (const bad of [
+      { after: null },
+      { noteId: "" },
+      { noteId: undefined },
+      { after: "?" },
+      { id: "map" },
+      { locator: {} },
+    ]) {
+      assert.equal(request({ ...lookup, ...bad }, 2).code, "invalidRequest");
+    }
     const promotion = {
       ...base,
       id: "map",
@@ -848,6 +875,10 @@ test(
     assert.deepEqual(
       cli(["canvas", second.owner], JSON.stringify({ ...load, id: "drawing" })),
       drawn,
+    );
+    assert.deepEqual(
+      cli(["canvas", second.owner], JSON.stringify(lookup)),
+      locations,
     );
     cli(["canvas", second.owner], JSON.stringify(query), 1);
     cli(["canvas", second.owner], JSON.stringify(promotion), 1);
