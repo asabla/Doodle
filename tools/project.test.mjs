@@ -109,3 +109,141 @@ test(
     await second.stop();
   },
 );
+
+test(
+  "harness retries retain note IDs and browser clients resume changes",
+  { timeout: 30000 },
+  async (t) => {
+    const opts = await workspace(t);
+    const binary = join(opts.cwd, "doodle");
+    await copyFile("bin/doodle", binary);
+    function cli(args, input = "", status = 0) {
+      const child = spawnSync(binary, args, {
+        ...opts,
+        input,
+        encoding: "utf8",
+        timeout: 5000,
+      });
+      assert.equal(child.status, status, child.stderr);
+      assert.ok(!child.stderr.includes("private note"));
+      if (status === 0) assert.equal(child.stderr, "");
+      if (status === 1) return child.stderr;
+      return child.stdout
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line));
+    }
+    const [{ projectId }] = cli(["init", "scope", "North Sound"]);
+    const server = await start(t, binary, opts, "--records");
+    const { owner, url } = server;
+    const create = (key, text) =>
+      JSON.stringify({
+        version: 1,
+        projectId,
+        operation: "createNote",
+        key,
+        text,
+      });
+    const discover = JSON.stringify({ version: 1, operation: "discover" });
+    assert.ok(
+      cli(["call", owner], discover)[0].operations.includes("createNote"),
+    );
+    const rows = [
+      create("one", "private note α"),
+      "{broken",
+      create("two", "private note β"),
+    ].join("\r\n");
+    const first = cli(["batch", owner], rows, 2);
+    assert.deepEqual(
+      first.map((r) => [r.version, r.itemId, r.response.kind]),
+      [
+        [1, 1, "saved"],
+        [1, 2, "error"],
+        [1, 3, "saved"],
+      ],
+    );
+    assert.equal(first[1].response.code, "invalidRequest");
+    assert.deepEqual(cli(["batch", owner], rows, 2), first);
+    const id = first[0].response.note.id;
+    const notes = () => cli(["list", owner, projectId])[0].items;
+    assert.equal(notes().length, 2);
+    assert.equal(cli(["show", owner, "wrong", id], "", 2)[0].code, "notFound");
+    const { code, token } = await (
+      await fetch(new URL("/api/session", url), {
+        method: "POST",
+        headers: { Origin: url.origin },
+        signal: t.signal,
+      })
+    ).json();
+    const read = async (request, status = 200) => {
+      const response = await fetch(new URL("/api/v1", url), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: url.origin,
+          Authorization: "Bearer " + token,
+        },
+        body: JSON.stringify({ version: 1, projectId, ...request }),
+        signal: t.signal,
+      });
+      assert.equal(response.status, status);
+      if (status === 200) return response.json();
+    };
+    await read({ operation: "readNote", id }, 403);
+    execFileSync(binary, ["approve-records", owner, code], opts);
+    const feed = { operation: "changes", limit: 1, cursor: null };
+    const page = await read(feed);
+    assert.equal(page.items[0].sequence, 1);
+    assert.equal(page.next, page.items[0].id);
+    const saved = cli(
+      ["edit", owner, projectId, id, "1", "edit-1"],
+      "private note γ",
+    )[0].note;
+    assert.equal(saved.revision, 2);
+    assert.equal(
+      cli(["edit", owner, projectId, id, "1", "conflict"], "other", 2)[0].code,
+      "conflict",
+    );
+    assert.deepEqual((await read({ operation: "readNote", id })).note, saved);
+    assert.deepEqual(
+      (await read({ operation: "listNotes", cursor: null, limit: 10 })).items,
+      notes(),
+    );
+    const resume = await read({ ...feed, limit: 10, cursor: page.next });
+    assert.deepEqual(
+      resume.items.map((e) => e.sequence),
+      [2, 3],
+    );
+    assert.deepEqual(cli(["changes", owner, projectId, page.next])[0], resume);
+    assert.equal(
+      (await read({ operation: "createNote", text: "denied", key: "denied" }))
+        .code,
+      "unsupportedOperation",
+    );
+    await server.stop();
+
+    const reopened = await start(t, binary, opts, "--headless", "--records");
+    assert.deepEqual(cli(["batch", reopened.owner], rows, 2), first);
+    assert.equal(
+      cli(["changes", reopened.owner, projectId, page.next], "", 2)[0].code,
+      "cursorExpired",
+    );
+    const text = "private note 漢字\n";
+    const note = cli(["note", reopened.owner, projectId, "three"], text)[0]
+      .note;
+    assert.equal(note.text, text);
+    const oversized =
+      "x".repeat(70000) + create("suffix", "never") + "\n" + discover;
+    const errors = cli(["batch", reopened.owner], oversized, 2);
+    assert.deepEqual(
+      errors.map((r) => r.response.kind),
+      ["error", "capabilities"],
+    );
+    assert.equal(cli(["list", reopened.owner, projectId])[0].items.length, 3);
+    await reopened.stop();
+
+    const closed = await start(t, binary, opts, "--headless");
+    assert.match(cli(["call", closed.owner], discover, 1), /--records/);
+    await closed.stop();
+  },
+);
