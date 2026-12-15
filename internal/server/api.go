@@ -38,17 +38,13 @@ func (a *access) browserRecords(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	a.mu.Lock()
-	ok := r.Header.Get("Origin") != "" && a.allowRecords && a.now().Before(a.active.until) && authorized(r.Header.Values("Authorization"), a.active.token)
-	a.mu.Unlock()
-
-	if !ok {
+	if !a.allows(r, readRecords) {
 		w.WriteHeader(http.StatusForbidden)
 		return
 	}
 
 	result, err := a.api.call(r.Context(), data, false, a.now())
-	if !a.valid(r.Header.Values("Authorization")) {
+	if !a.allows(r, readRecords) {
 		w.WriteHeader(http.StatusForbidden)
 		return
 	}

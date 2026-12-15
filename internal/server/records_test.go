@@ -178,7 +178,7 @@ func TestBrowserScope(t *testing.T) {
 	request(discover, http.StatusForbidden)
 
 	code, token = requestCode(t, app)
-	if !a.authorize(code, true) {
+	if !a.authorize(code, readRecords) {
 		t.Fatal("records approval")
 	}
 

@@ -24,7 +24,16 @@ type Project struct {
 	Headless   bool     `json:"headless"`
 }
 
+type permission uint8
+
+const (
+	metadataOnly permission = iota
+	readRecords
+	readLibrary
+)
+
 type grant struct {
+	scope permission
 	token string
 	until time.Time
 }
@@ -33,7 +42,6 @@ type grant struct {
 type access struct {
 	uploads         chan struct{}
 	api             recordsAPI
-	allowRecords    bool
 	project         Project
 	now             func() time.Time
 	mu              sync.Mutex
@@ -51,15 +59,15 @@ func (a *access) request(w http.ResponseWriter, r *http.Request) {
 
 	a.mu.Lock()
 	a.code = code
-	a.pending = grant{token, a.now().Add(time.Minute)}
+	a.pending = grant{token: token, until: a.now().Add(time.Minute)}
 	a.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]string{"code": code, "token": token})
 }
 
-func (a *access) approve(code string) bool { return a.authorize(code, false) }
+func (a *access) approve(code string) bool { return a.authorize(code, metadataOnly) }
 
-func (a *access) authorize(code string, records bool) bool {
+func (a *access) authorize(code string, scope permission) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
@@ -67,8 +75,7 @@ func (a *access) authorize(code string, records bool) bool {
 		return false
 	}
 
-	a.allowRecords = records
-	a.active = grant{a.pending.token, a.now().Add(10 * time.Minute)}
+	a.active = grant{scope: scope, token: a.pending.token, until: a.now().Add(10 * time.Minute)}
 	a.pending = grant{}
 	a.code = ""
 
@@ -79,7 +86,6 @@ func (a *access) revoke() {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	a.allowRecords = false
 	a.active = grant{}
 	a.pending = grant{}
 	a.code = ""
@@ -104,4 +110,11 @@ func (a *access) inspect(w http.ResponseWriter, r *http.Request) {
 func (a *access) status(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(a.project)
+}
+
+func (a *access) allows(r *http.Request, minimum permission) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	return r.Header.Get("Origin") != "" && a.active.scope >= minimum && a.now().Before(a.active.until) && authorized(r.Header.Values("Authorization"), a.active.token)
 }

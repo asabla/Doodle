@@ -33,8 +33,8 @@ func (c *control) granted(a *access, r *http.Request) bool {
 	return c.permits(a, r)
 }
 
-func (c *control) search(a *access, w http.ResponseWriter, r *http.Request) {
-	if !c.granted(a, r) {
+func (a *access) search(w http.ResponseWriter, r *http.Request, allowed func() bool, owner bool) {
+	if !allowed() {
 		w.WriteHeader(http.StatusForbidden)
 		return
 	}
@@ -50,8 +50,14 @@ func (c *control) search(a *access, w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if q.Rebuild && !owner {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+
 	result, err := a.project.Search.Search(r.Context(), q)
-	if !c.granted(a, r) {
+
+	if !allowed() {
 		w.WriteHeader(http.StatusForbidden)
 		return
 	}
