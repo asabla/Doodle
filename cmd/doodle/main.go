@@ -14,7 +14,7 @@ import (
 	"github.com/asabla/Doodle/internal/server"
 )
 
-const usage = "usage: doodle version | licenses | serve [--port 0] [--project DIR [--create TITLE] [--restricted] [--headless] [--records] [--imports] [--search]] | status OWNER_FILE | approve OWNER_FILE CODE | approve-records OWNER_FILE CODE | revoke OWNER_FILE | config show|reset|revoke\n" + recordUsage + "\n" + importUsage + "\n" + searchUsage
+const usage = "usage: doodle version | licenses | serve [--port 0] [--project DIR [--create TITLE] [--restricted] [--headless] [--records] [--imports] [--search]] | status OWNER_FILE | approve OWNER_FILE CODE | approve-records OWNER_FILE CODE | revoke OWNER_FILE | config show|reset|revoke\n" + recordUsage + "\n" + importUsage + "\n" + searchUsage + "\n" + passageUsage
 
 //go:embed NOTICES.txt
 var notices string
@@ -66,6 +66,8 @@ func run(args []string, out io.Writer) error {
 		return recordCommand(args, os.Stdin, out)
 	case "preview", "add":
 		return ingest(args, os.Stdin, out)
+	case "passage":
+		return passage(args, os.Stdin, out)
 	case "search":
 		return search(args, os.Stdin, out)
 	case "config":

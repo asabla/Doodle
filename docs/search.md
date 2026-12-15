@@ -25,3 +25,19 @@ The server builds an in-memory suffix array per document on demand. It reuses un
 Use `--rebuild` without a cursor to discard cached text and verify originals again. Cached results assume private files remain immutable while open. Rebuild after suspected damage. A cancelled rebuild does not replace project content. Searches serialize on their own lock. The project connection is free between inventory and individual source reads.
 
 Run `make smoke` and `make race PKG=./internal/adapters/storage`. The North Sound engine-start passage must be at bytes 98 through 117, even after importing a revised log and requesting history.
+
+## Reopen a passage
+
+With `--search` enabled, send one text locator to `doodle passage OWNER_FILE` on standard input. The private owner route is `POST /api/v1/passage`. For example, take a result with a version ID from the first search page. This example uses jq.
+
+```sh
+printf '%s' 'Port engine started.' | doodle search "$OWNER" "$PROJECT" --kind source > results.json
+jq -e '.projectId as $projectId | first(.matches[] | select(.versionId) | {version:1, $projectId, id, versionId, sha256, startByte, endByte})' results.json > locator.json
+doodle passage "$OWNER" < locator.json
+```
+
+All seven fields are required. The byte range starts at zero and excludes the end position. A reference can select any nonempty range with complete UTF-8 characters in the original. A duplicate delivery with an identical digest still has its own source and version IDs. Keep the receipt and locator private.
+
+The reply includes the locator, display origin, capture time, reader name and version. Concatenate before, quote and after to recover the full original text, including line endings. Protect this output as you would the original. This operation does not save a citation. To repeat the request after restart, use the new owner file.
+
+The reader checks the version and bytes again even for a cached search. A newer acquisition does not replace the requested version. An archived source, unavailable original, invalid range or unsupported format fails with exit 1. No nearby passage is substituted. Run `make smoke` to check a repeated phrase across a restart and an incorrect source ID with identical content.
