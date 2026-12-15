@@ -51,8 +51,9 @@
         <button type="button" id="request">Request code</button>
         <button type="button" id="notes">Request note access</button>
         <p>
-          Question access includes note reads and permission to create, edit and
-          review all project questions. Start with <code>--records</code>.
+          Question access includes note reads, all previous question revisions
+          and permission to create, edit and review project questions. Start
+          with <code>--records</code>.
         </p>
         <button type="button" id="question-access">
           Request question access
@@ -458,6 +459,11 @@
             <h3 id="q-heading" tabindex="-1">Question</h3>
             <p id="q-reason"></p>
             <div class="q-buttons" id="q-actions"></div>
+            <section id="q-history" aria-label="Question history" hidden>
+              <p id="q-log-status" role="status" tabindex="-1"></p>
+              <ol id="q-revisions"></ol>
+              <div id="q-log-pages" class="q-buttons"></div>
+            </section>
           </div>
           <form id="q-editor" hidden autocomplete="off">
             <label for="q-text" id="q-label">Question</label>
