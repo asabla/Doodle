@@ -1,0 +1,236 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
+import { resolve } from "node:path";
+import { createInterface } from "node:readline";
+import test from "node:test";
+import { chromium } from "playwright-core";
+import { executablePath } from "./browser.mjs";
+import { workspace } from "./workspace.mjs";
+
+async function setup(t) {
+  const opts = await workspace(t);
+  const binary = resolve("bin/doodle");
+  const cli = (args, input) =>
+    JSON.parse(
+      execFileSync(binary, args, {
+        ...opts,
+        input,
+        encoding: "utf8",
+        timeout: 5000,
+      }),
+    );
+  const server = spawn(
+    binary,
+    [
+      "serve",
+      "--project",
+      "case",
+      "--create",
+      "North Sound",
+      "--records",
+      "--search",
+      "--imports",
+      "--canvases",
+    ],
+    { ...opts, stdio: ["ignore", "pipe", "inherit"] },
+  );
+  const stopped = once(server, "exit");
+  t.after(async () => {
+    if (server.exitCode === null) {
+      server.kill("SIGINT");
+    }
+    await stopped;
+  });
+  const lines = createInterface({ input: server.stdout })[
+    Symbol.asyncIterator
+  ]();
+  const url = (await lines.next()).value;
+  const owner = (await lines.next()).value;
+  const projectId = cli(["status", owner]).id;
+  const log = resolve("testdata/north-sound/inputs/vessel-log.txt");
+  cli(["add", owner, projectId, "original", log]);
+  cli(
+    ["note", owner, projectId, "note"],
+    "Station H07\nPeak at 08:42 UTC. Check the ship clock before comparing the two readings.",
+  );
+  const call = (body) =>
+    cli(["canvas", owner], JSON.stringify({ version: 1, projectId, ...body }));
+  const load = (id) => call({ operation: "load", id, revision: 0 });
+  assert.ok(executablePath);
+  const browser = await chromium.launch({ executablePath });
+  t.after(() => browser.close());
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 840 },
+  });
+  page.setDefaultTimeout(5000);
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const click = (name) =>
+    page.getByRole("button", { name, exact: true }).click();
+  const saved = (n) =>
+    page.getByText("Saved · Revision " + n, { exact: true }).waitFor();
+  async function login() {
+    await page.goto(url);
+    await click("Request canvas access");
+    await page.getByText(/approve-canvas OWNER_FILE/).waitFor();
+    const code = (await page.locator("#message").innerText()).match(
+      /OWNER_FILE (\w+)/,
+    )[1];
+    execFileSync(binary, ["approve-canvas", owner, code], opts);
+    await click("Check approval");
+    await page.locator("#boards").waitFor();
+  }
+  await login();
+  async function label(value) {
+    await page.locator("#board-label").fill(value);
+    await click("Save");
+  }
+  return { page, load, call, login, click, label, saved, errors };
+}
+
+test(
+  "place, move, connect, undo and recover from a stale canvas",
+  { timeout: 45000 },
+  async (t) => {
+    const { page, load, call, login, click, label, saved, errors } =
+      await setup(t);
+    await click("Place note");
+    await click("New canvas");
+    await label("å".repeat(129));
+    assert.equal(await page.locator("#board-label:invalid").count(), 1);
+    await label("Engine start · Clock comparison");
+    await saved(1);
+    const id = await page.locator("#board-list").inputValue();
+    await click("Place here");
+    await saved(2);
+    await page
+      .locator(".note")
+      .getByText(/Station H07/)
+      .waitFor();
+    await page.locator("#pos-x").fill("145");
+    await page.locator("#pos-y").fill("-90");
+    await click("Apply");
+    await saved(3);
+    await click("Back to reader");
+    await click("Search project");
+    await page.getByLabel("Exact phrase").fill("Port engine started.");
+    await click("Search");
+    await page.getByRole("button", { name: /vessel-log.txt/ }).click();
+    await click("Place passage");
+    await click("Place here");
+    await saved(4);
+    await page.locator("#pos-x").fill("-395");
+    await page.locator("#pos-y").fill("-90");
+    await click("Apply");
+    await saved(5);
+    await click("Connect");
+    await page.locator(".note").click();
+    await label("Same minute?");
+    await saved(6);
+    const first = load(id);
+    assert.equal(first.document.edges[0].label, "Same minute?");
+    assert.equal(first.document.items[1].locator.startByte, 98);
+    await click("Add section");
+    await label("Ship clock · 08:40");
+    await saved(7);
+    for (const [selector, value] of [
+      ["pos-x", "-455"],
+      ["pos-y", "-170"],
+      ["size-w", "360"],
+      ["size-h", "275"],
+    ]) {
+      await page.locator("#" + selector).fill(value);
+    }
+    await click("Apply");
+    await saved(8);
+    await page.locator(".passage").click();
+    await page.locator("#parent").selectOption({ label: "Ship clock · 08:40" });
+    await click("Apply");
+    await saved(9);
+    const section = page.locator(".section");
+    const box = await section.boundingBox();
+    const drag = async () => {
+      await page.mouse.move(box.x + 34, box.y + 22);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 64, box.y + 62, { steps: 5 });
+    };
+    const before = await page.locator(".connector").boundingBox();
+    const card = await section.elementHandle();
+    await drag();
+    assert.ok(await card.evaluate((node) => node.isConnected));
+    assert.notDeepEqual(await page.locator(".connector").boundingBox(), before);
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    assert.equal(load(id).revision, 9);
+    assert.deepEqual(await page.locator(".connector").boundingBox(), before);
+    await drag();
+    await page.mouse.up();
+    await saved(10);
+    const moved = load(id);
+    assert.deepEqual(
+      moved.document.items.map((i) => [i.x, i.y]),
+      [
+        [-425, -130],
+        [145, -90],
+        [-365, -50],
+      ],
+    );
+    assert.equal(await page.locator(".connector").count(), 1);
+    await click("Undo");
+    await saved(11);
+    assert.equal(load(id).document.items[2].x, -395);
+    await click("Redo");
+    await saved(12);
+    await click("Zoom in");
+    assert.equal(load(id).revision, 12);
+    await click("Fit");
+    await page.locator(".passage").getByText("Port engine started.").waitFor();
+    await login();
+    await click("Canvases");
+    await saved(12);
+    await page.locator(".passage").getByText("Port engine started.").waitFor();
+    await page.locator(".note").focus();
+    await page.keyboard.press("ArrowRight");
+    await saved(13);
+    const latest = load(id);
+    assert.equal(latest.document.items[1].x, 153);
+    call({
+      operation: "save",
+      id,
+      expectedRevision: 13,
+      key: "other",
+      document: { ...latest.document, title: "Changed by CLI" },
+    });
+    await click("Rename");
+    await label("Browser title");
+    await page.getByText(/Conflict at revision 14/).waitFor();
+    await click("Save as new canvas");
+    await saved(1);
+    assert.equal(load(id).document.title, "Changed by CLI");
+    const copy = await page.locator("#board-list").inputValue();
+    assert.notEqual(copy, id);
+    assert.equal(load(copy).document.title, "Browser title");
+    await page.route(
+      "**/api/v1/canvas",
+      async (route) => {
+        await route.fetch();
+        await route.abort();
+      },
+      { times: 1 },
+    );
+    await click("Add text");
+    await label("Retry once");
+    await page.getByText(/Save not confirmed/).waitFor();
+    assert.equal(load(copy).revision, 2);
+    await click("Retry save");
+    await saved(2);
+    const retried = load(copy);
+    assert.equal(retried.revision, 2);
+    assert.equal(
+      retried.document.items.filter((i) => i.text === "Retry once").length,
+      1,
+    );
+    assert.deepEqual(errors, []);
+  },
+);

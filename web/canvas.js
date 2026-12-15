@@ -1,0 +1,1276 @@
+import { element, input } from "./reader.js";
+import {
+  array,
+  descendants,
+  endpoints,
+  fit,
+  integer,
+  moveGroup,
+  placeNear,
+  readBoard,
+  record,
+  removePlacement,
+  text,
+  worldPoint,
+  zoomAt,
+} from "./board.js";
+
+/** @typedef {import("./board.js").Item} Item */
+/** @typedef {import("./board.js").Board} Board */
+/** @typedef {import("./board.js").Camera} Camera */
+/** @typedef {import("./board.js").Point} Point */
+/** @typedef {import("./board.js").Locator} Locator */
+/** @typedef {{signal:AbortSignal,close:(reason:string)=>void,selected:()=>string|undefined}} Session */
+/** @typedef {{id:string,revision:number,data:Board}} Snapshot */
+/** @typedef {{next:Snapshot,key:string,action:string}} Edit */
+/** @typedef {{heading:string,body:string}} Preview */
+
+/** @param {string} id */
+function button(id) {
+  const node = element(id);
+  if (!(node instanceof HTMLButtonElement)) {
+    throw new Error("Missing button");
+  }
+  return node;
+}
+/** @param {string} id */
+function select(id) {
+  const node = element(id);
+  if (!(node instanceof HTMLSelectElement)) {
+    throw new Error("Missing menu");
+  }
+  return node;
+}
+
+function dialog() {
+  const node = element("board-dialog");
+  if (!(node instanceof HTMLDialogElement)) {
+    throw new Error("Missing dialog");
+  }
+  return node;
+}
+
+function uid() {
+  return crypto.randomUUID();
+}
+
+/** @param {string} token @param {string} project @param {Session} session @param {()=>Locator|undefined} passage */
+export function enableCanvas(token, project, session, passage) {
+  const studio = new Studio(token, project, session);
+  studio.bind(passage);
+}
+
+/** @param {string} message */
+function status(message) {
+  element("board-state").textContent = message;
+}
+
+/** @param {string} message @param {string} initial @param {(value:string)=>void} save @param {number} [maxBytes] */
+function ask(message, initial, save, maxBytes = 256) {
+  const modal = dialog();
+  const field = input("board-label");
+  element("board-prompt").textContent = message;
+  field.value = initial;
+  const events = new AbortController();
+  const options = { signal: events.signal };
+  field.setCustomValidity("");
+  field.addEventListener("input", () => field.setCustomValidity(""), options);
+  element("label-form").addEventListener(
+    "submit",
+    (event) => {
+      event.preventDefault();
+      if (!field.value.trim()) {
+        field.focus();
+        return;
+      }
+      const value = field.value.trim();
+      if (new TextEncoder().encode(value).length > maxBytes) {
+        field.setCustomValidity("Use at most " + maxBytes + " UTF-8 bytes.");
+        field.reportValidity();
+        return;
+      }
+      modal.close();
+      save(value);
+    },
+    options,
+  );
+  button("cancel-label").addEventListener(
+    "click",
+    () => modal.close(),
+    options,
+  );
+  modal.addEventListener(
+    "close",
+    () => {
+      events.abort();
+      field.value = "";
+    },
+    { once: true },
+  );
+  modal.showModal();
+  field.select();
+}
+
+/** @param {unknown} raw */
+function previewText(raw) {
+  const value = text(raw);
+  return value.length > 4096 ? value.slice(0, 4096) + "…" : value;
+}
+
+class Studio {
+  /** @type {Snapshot|undefined} */ current;
+  /** @type {Edit|undefined} */ pending;
+  /** @type {Board[]} */ past = [];
+  /** @type {Board[]} */ future = [];
+  /** @type {Map<string,Camera>} */ cameras = new Map();
+  /** @type {Map<string,HTMLButtonElement>} */ nodes = new Map();
+  /** @type {Map<string,Preview>} */ previews = new Map();
+  /** @type {Camera} */ camera = { x: 0, y: 0, zoom: 1 };
+  /** @type {Item|undefined} */ incoming;
+  /** @type {{pointer:number,origin:Point,camera:Camera,data:Board,id:string,moved:boolean}|undefined} */ drag;
+  /** @type {AbortController|undefined} */ reads;
+  busy = false;
+  selected = "";
+  connecting = "";
+  surface = element("surface");
+  world = element("world");
+  /** @param {string} token @param {string} project @param {Session} session */
+  constructor(token, project, session) {
+    this.token = token;
+    this.project = project;
+    this.session = session;
+  }
+
+  /** @param {()=>Locator|undefined} passage */
+  bind(passage) {
+    const options = { signal: this.session.signal };
+    button("boards").hidden = false;
+    button("place-passage").hidden = false;
+    button("place-note").hidden = !this.session.selected();
+    button("boards").addEventListener("click", () => this.enter(), options);
+    button("place-note").addEventListener(
+      "click",
+      () => {
+        const noteId = this.session.selected();
+        if (noteId) {
+          this.enter(this.card("note", { noteId }));
+        }
+      },
+      options,
+    );
+    button("place-passage").addEventListener(
+      "click",
+      () => {
+        const locator = passage();
+        if (locator) {
+          this.enter(this.card("passage", { locator }));
+        }
+      },
+      options,
+    );
+    button("leave-board").addEventListener(
+      "click",
+      () => this.leave(),
+      options,
+    );
+    select("board-list").addEventListener(
+      "change",
+      () => this.load(select("board-list").value),
+      options,
+    );
+    element("geometry").addEventListener(
+      "submit",
+      (event) => {
+        event.preventDefault();
+        this.applyGeometry();
+      },
+      options,
+    );
+    this.actions(options);
+    this.gestures(options);
+    this.session.signal.addEventListener("abort", () => this.close());
+  }
+
+  /** @param {{signal:AbortSignal}} options */
+  actions(options) {
+    /** @type {Record<string,()=>void>} */
+    const controls = {
+      "new-board": () => this.create(),
+      "drop-item": () => {
+        if (this.incoming) {
+          this.add(this.incoming);
+          this.incoming = undefined;
+        }
+      },
+      "rename-board": () => this.rename(),
+      "reload-board": () => this.refresh(),
+      "add-text": () => this.insert("text"),
+      "add-section": () => this.insert("section"),
+      connect: () => this.connect(),
+      "edit-label": () => this.editLabel(),
+      reverse: () => this.reverse(),
+      remove: () => this.remove(),
+      undo: () => this.history("undo"),
+      redo: () => this.history("redo"),
+      "retry-board": () => this.retry(),
+      "copy-board": () => this.saveCopy(),
+      discard: () => this.discard(),
+      smaller: () => this.zoom(this.camera.zoom / 1.2),
+      larger: () => this.zoom(this.camera.zoom * 1.2),
+      scale: () => this.zoom(1),
+      fit: () => this.fit(),
+    };
+    for (const [id, action] of Object.entries(controls)) {
+      button(id).addEventListener("click", action, options);
+    }
+  }
+
+  close() {
+    this.reads?.abort();
+    dialog().close();
+    this.token = "";
+    this.current = undefined;
+    this.pending = undefined;
+    this.drag = undefined;
+    this.incoming = undefined;
+    this.past = [];
+    this.future = [];
+    this.previews.clear();
+    this.world.replaceChildren();
+    this.nodes.clear();
+    for (const id of [
+      "target",
+      "detail",
+      "board-list",
+      "parent",
+      "board-state",
+      "board-count",
+      "empty-board",
+    ]) {
+      element(id).replaceChildren();
+    }
+    for (const id of ["boards", "place-note", "place-passage", "studio"]) {
+      element(id).hidden = true;
+    }
+    element("detail-title").textContent = "Canvas";
+    input("board-label").value = "";
+    for (const id of ["pos-x", "pos-y", "size-w", "size-h"]) {
+      input(id).value = "";
+    }
+  }
+
+  /** @param {Item} [item] */
+  enter(item) {
+    this.incoming = item;
+    element("desk").hidden = true;
+    element("actions").hidden = true;
+    element("studio").hidden = false;
+    this.surface.focus();
+    this.refresh();
+  }
+
+  leave() {
+    if (this.busy || this.pending) {
+      return;
+    }
+    this.reads?.abort();
+    this.connecting = "";
+    this.incoming = undefined;
+    element("studio").hidden = true;
+    element("desk").hidden = false;
+    element("actions").hidden = false;
+    button("boards").focus();
+  }
+
+  /** @param {string} route @param {object} body @param {AbortSignal} [signal] */
+  async post(route, body, signal = this.session.signal) {
+    const response = await fetch("/api/v1" + route, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + this.token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+      redirect: "error",
+      signal: AbortSignal.any([
+        signal,
+        this.session.signal,
+        AbortSignal.timeout(9000),
+      ]),
+    });
+    if (response.status === 401 || response.status === 403) {
+      this.session.close("Canvas access ended. Request a new editor code.");
+    }
+    if (!response.ok) {
+      throw new Error("Unavailable");
+    }
+    return record(await response.json());
+  }
+
+  /** @param {object} fields */
+  async call(fields) {
+    const data = await this.post("/canvas", {
+      version: 1,
+      projectId: this.project,
+      ...fields,
+    });
+    if (data.kind === "error") {
+      if (data.code === "conflict") {
+        throw new Error(
+          "Conflict at revision " + integer(data.currentRevision) + ".",
+        );
+      }
+      throw new Error("This change was rejected.");
+    }
+    if (data.version !== 1 || data.projectId !== this.project) {
+      throw new Error("Wrong project");
+    }
+    return data;
+  }
+
+  /** @param {()=>Promise<void>} operation */
+  run(operation) {
+    if (this.busy || this.session.signal.aborted) {
+      return;
+    }
+    this.busy = true;
+    this.controls();
+    operation()
+      .catch((error) => {
+        if (this.session.signal.aborted) {
+          return;
+        }
+        const reason =
+          error instanceof Error && error.message.startsWith("Conflict")
+            ? error.message
+            : "Save not confirmed.";
+        status(
+          this.pending
+            ? reason + " Retry or save a separate copy."
+            : "Cannot open canvas. Reload to try again.",
+        );
+      })
+      .finally(() => {
+        this.busy = false;
+        if (!this.session.signal.aborted) {
+          this.controls();
+        }
+      });
+  }
+
+  refresh() {
+    if (this.pending) {
+      return;
+    }
+    status("Opening canvases…");
+    this.run(async () => {
+      const options = [];
+      let after = "";
+      do {
+        const data = await this.call({ operation: "list", after });
+        const page = array(data.items);
+        for (const entry of page) {
+          const info = record(entry);
+          const id = text(info.id);
+          if (id <= after) {
+            throw new Error("Invalid page");
+          }
+          options.push(new Option(text(info.title), id));
+          after = id;
+        }
+        if (page.length < 100) {
+          break;
+        }
+      } while (!this.session.signal.aborted);
+      if (this.session.signal.aborted) {
+        return;
+      }
+      const menu = select("board-list");
+      menu.replaceChildren(...options);
+      menu.value = this.current?.id ?? options[0]?.value ?? "";
+      if (menu.value) {
+        await this.open(menu.value);
+      } else {
+        this.paint();
+        status("Create a canvas to begin.");
+      }
+    });
+  }
+
+  /** @param {string} id */
+  load(id) {
+    if (!this.pending) {
+      this.run(async () => this.open(id));
+    }
+  }
+
+  /** @param {string} id */
+  async open(id) {
+    const data = await this.call({ operation: "load", id, revision: 0 });
+    if (this.session.signal.aborted) {
+      return;
+    }
+    if (data.id !== id || data.kind !== "canvas") {
+      throw new Error("Wrong canvas");
+    }
+    this.current = {
+      id,
+      data: readBoard(data.document, this.project),
+      revision: integer(data.revision),
+    };
+    this.selected = this.connecting = "";
+    this.past = [];
+    this.future = [];
+    this.camera = this.cameras.get(id) ?? this.frame();
+    this.previews.clear();
+    this.paint();
+    this.fetchPreviews();
+    this.saved();
+  }
+
+  saved() {
+    if (this.current) {
+      status("Saved · Revision " + this.current.revision);
+    }
+  }
+
+  create() {
+    ask("New canvas", "", (title) =>
+      this.commit(
+        { id: uid(), revision: 0, data: { title, items: [], edges: [] } },
+        "new",
+      ),
+    );
+  }
+
+  rename() {
+    const snap = this.current;
+    if (snap) {
+      ask("Rename canvas", snap.data.title, (title) =>
+        this.change((data) => {
+          data.title = title;
+        }),
+      );
+    }
+  }
+
+  /** @param {(board:Board)=>void} edit */
+  change(edit) {
+    if (this.blocked() || !this.current) {
+      return;
+    }
+    const data = structuredClone(this.current.data);
+    edit(data);
+    this.commit({ ...this.current, data }, "edit");
+  }
+
+  /** @param {Snapshot} next @param {string} action */
+  commit(next, action) {
+    if (this.pending || this.busy) {
+      return;
+    }
+    this.pending = { next, action, key: uid() };
+    this.retry();
+  }
+
+  retry() {
+    const edit = this.pending;
+    if (!edit || this.busy) {
+      return;
+    }
+    const { next, key, action } = edit;
+    status("Saving…");
+    this.run(async () => {
+      const result = await this.call({
+        operation: "save",
+        id: next.id,
+        expectedRevision: next.revision,
+        key,
+        document: next.data,
+      });
+      if (this.session.signal.aborted) {
+        return;
+      }
+      if (
+        result.kind !== "canvas" ||
+        result.id !== next.id ||
+        result.revision !== next.revision + 1
+      ) {
+        throw new Error("Invalid revision");
+      }
+      this.track(action);
+      this.current = { ...next, revision: next.revision + 1 };
+      this.pending = undefined;
+      this.connecting = "";
+      if (action === "new") {
+        this.camera = this.frame();
+        this.selected = "";
+      }
+      const menu = select("board-list");
+      const option = Array.from(menu.options).find((o) => o.value === next.id);
+      if (option) {
+        option.text = next.data.title;
+      } else {
+        menu.add(new Option(next.data.title, next.id));
+      }
+      menu.value = next.id;
+      const retained = new Set(next.data.items.map((i) => i.id));
+      for (const id of this.previews.keys()) {
+        if (!retained.has(id)) {
+          this.previews.delete(id);
+        }
+      }
+      this.paint();
+      this.fetchPreviews();
+      this.saved();
+    });
+  }
+
+  saveCopy() {
+    if (!this.pending || this.busy) {
+      return;
+    }
+    const data = this.pending.next.data;
+    this.pending = undefined;
+    this.commit({ id: uid(), revision: 0, data }, "new");
+  }
+
+  discard() {
+    if (this.busy) {
+      return;
+    }
+    this.pending = undefined;
+    this.refresh();
+  }
+
+  /** @param {string} action */
+  track(action) {
+    if (action === "new" || !this.current) {
+      this.past = [];
+      this.future = [];
+      return;
+    }
+    if (action === "undo") {
+      this.past.pop();
+      this.future.push(this.current.data);
+      return;
+    }
+    if (action === "redo") {
+      this.future.pop();
+    } else {
+      this.future = [];
+    }
+    this.past.push(this.current.data);
+    if (this.past.length > 40) {
+      this.past.shift();
+    }
+  }
+
+  /** @param {string} action */
+  history(action) {
+    const data = (action === "undo" ? this.past : this.future).at(-1);
+    if (data && this.current && !this.blocked()) {
+      this.commit({ ...this.current, data }, action);
+    }
+  }
+
+  blocked() {
+    return this.busy || Boolean(this.pending) || Boolean(this.drag);
+  }
+
+  controls() {
+    const disabled = this.blocked();
+    for (const id of ["new-board", "leave-board", "reload-board"]) {
+      button(id).disabled = disabled;
+    }
+    const menu = select("board-list");
+    menu.disabled = disabled || !menu.length;
+    if (!this.busy && this.current) {
+      menu.value = this.current.id;
+    }
+    for (const id of ["rename-board", "add-text", "add-section", "connect"]) {
+      button(id).disabled = disabled || !this.current;
+    }
+    button("connect").setAttribute(
+      "aria-pressed",
+      String(Boolean(this.connecting)),
+    );
+    button("undo").disabled = disabled || !this.past.length;
+    button("redo").disabled = disabled || !this.future.length;
+    element("recovery").hidden = !this.pending || this.busy;
+    if (this.pending && !this.busy) {
+      element("properties").scrollTop = 0;
+    }
+    element("geometry").inert = element("local-actions").inert = disabled;
+    this.placementControl();
+  }
+
+  placementControl() {
+    const place = button("drop-item");
+    place.hidden = !this.incoming;
+    place.disabled = this.blocked() || !this.current;
+  }
+
+  /** @param {string} kind @param {{text?:string,noteId?:string,locator?:Locator}} properties @returns {Item} */
+  card(kind, properties) {
+    const section = kind === "section";
+    return {
+      id: uid(),
+      kind,
+      x: 0,
+      y: 0,
+      width: section ? 420 : 236,
+      height: section ? 290 : 138,
+      ...properties,
+    };
+  }
+
+  /** @param {string} kind */
+  insert(kind) {
+    ask(
+      kind === "text" ? "Canvas text" : "Section name",
+      "",
+      (value) => this.add(this.card(kind, { text: value })),
+      4096,
+    );
+  }
+
+  /** @param {Item} item */
+  add(item) {
+    const center = worldPoint(this.camera, this.center());
+    this.change((board) => {
+      placeNear(board, item, center);
+      if (item.kind === "section") {
+        board.items.unshift(item);
+      } else {
+        board.items.push(item);
+      }
+      this.selected = item.id;
+    });
+  }
+
+  connect() {
+    if (this.connecting) {
+      this.connecting = "";
+      this.saved();
+    } else {
+      this.connecting = this.item()?.id ?? "?";
+      status(
+        this.connecting === "?"
+          ? "Select the start item."
+          : "Select the destination. Escape cancels.",
+      );
+    }
+    this.controls();
+  }
+
+  /** @param {string} id */
+  choose(id) {
+    if (this.blocked() || !this.current) {
+      return;
+    }
+    if (this.connecting && this.current.data.items.some((i) => i.id === id)) {
+      if (this.connecting === "?") {
+        this.connecting = this.selected = id;
+        status("Select the destination.");
+      } else if (this.connecting !== id) {
+        const from = this.connecting;
+        this.connecting = "";
+        ask("Connection label", "", (label) =>
+          this.change((board) => {
+            const line = { id: uid(), from, to: id, label };
+            board.edges.push(line);
+            this.selected = line.id;
+          }),
+        );
+        this.controls();
+        return;
+      }
+    } else {
+      this.selected = id;
+    }
+    this.decorate();
+    this.inspect();
+  }
+
+  item() {
+    return this.current?.data.items.find((i) => i.id === this.selected);
+  }
+  edge() {
+    return this.current?.data.edges.find((e) => e.id === this.selected);
+  }
+
+  editLabel() {
+    const initial = this.item()?.text ?? this.edge()?.label ?? "";
+    ask(
+      this.edge() ? "Connection label" : "Edit text",
+      initial,
+      (value) =>
+        this.change((board) => {
+          const line = board.edges.find((e) => e.id === this.selected);
+          const item = board.items.find((i) => i.id === this.selected);
+          if (line) {
+            line.label = value;
+          }
+          if (item) {
+            item.text = value;
+          }
+        }),
+      this.edge() ? 256 : 4096,
+    );
+  }
+
+  reverse() {
+    this.change((board) => {
+      const line = board.edges.find((e) => e.id === this.selected);
+      if (line) {
+        [line.from, line.to] = [line.to, line.from];
+      }
+    });
+  }
+
+  remove() {
+    if (!this.edge() && !this.item()) {
+      return;
+    }
+    this.change((board) => {
+      removePlacement(board, this.selected);
+      this.selected = "";
+    });
+  }
+
+  applyGeometry() {
+    const id = this.selected;
+    this.change((board) => {
+      const i = board.items.find((p) => p.id === id);
+      if (!i) {
+        return;
+      }
+      moveGroup(
+        board,
+        id,
+        input("pos-x").valueAsNumber - i.x,
+        input("pos-y").valueAsNumber - i.y,
+      );
+      i.width = input("size-w").valueAsNumber;
+      i.height = input("size-h").valueAsNumber;
+      const parent = select("parent").value;
+      if (parent) {
+        i.parent = parent;
+      } else {
+        delete i.parent;
+      }
+    });
+  }
+
+  center() {
+    return {
+      x: this.surface.clientWidth / 2,
+      y: this.surface.clientHeight / 2,
+    };
+  }
+  frame() {
+    return this.current
+      ? fit(
+          this.current.data,
+          this.surface.clientWidth,
+          this.surface.clientHeight,
+        )
+      : { x: 0, y: 0, zoom: 1 };
+  }
+  fit() {
+    this.camera = this.frame();
+    this.transform();
+  }
+
+  /** @param {number} scale @param {Point} [anchor] */
+  zoom(scale, anchor = this.center()) {
+    if (this.drag) {
+      return;
+    }
+    this.camera = zoomAt(this.camera, anchor, scale);
+    this.transform();
+  }
+
+  transform() {
+    const { x, y, zoom } = this.camera;
+    this.world.style.transform =
+      "translate(" + x + "px," + y + "px) scale(" + zoom + ")";
+    this.surface.style.backgroundPosition = x + "px " + y + "px";
+    this.surface.style.backgroundSize =
+      Math.max(8, 24 * zoom) + "px " + Math.max(8, 24 * zoom) + "px";
+    button("scale").textContent = Number((zoom * 100).toFixed(2)) + "%";
+    if (this.current) {
+      this.cameras.set(this.current.id, this.camera);
+    }
+  }
+
+  paint() {
+    const board = this.current?.data;
+    element("empty-board").hidden = Boolean(board?.items.length);
+    element("empty-board").textContent = board
+      ? "Add text or a section, or place material from the reader."
+      : "Choose New canvas to start a board.";
+    element("board-count").textContent = board
+      ? board.items.length +
+        (board.items.length === 1 ? " item · " : " items · ") +
+        board.edges.length +
+        (board.edges.length === 1 ? " connection" : " connections")
+      : "";
+    this.render(board);
+    this.inspect();
+    this.transform();
+  }
+
+  /** @param {Board|undefined} board */
+  render(board) {
+    const active = document.activeElement;
+    const focus =
+      active instanceof HTMLElement && this.world.contains(active)
+        ? active.dataset.key
+        : undefined;
+    this.world.replaceChildren();
+    this.nodes.clear();
+    if (!board) {
+      return;
+    }
+    const items = new Map(board.items.map((i) => [i.id, i]));
+    for (const i of board.items) {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "placement " + i.kind;
+      card.dataset.key = i.id;
+      card.style.left = i.x + "px";
+      card.style.top = i.y + "px";
+      card.style.width = i.width + "px";
+      card.style.height = i.height + "px";
+      this.content(card, i);
+      this.world.append(card);
+      this.nodes.set(i.id, card);
+    }
+    for (const edge of board.edges) {
+      const from = items.get(edge.from);
+      const to = items.get(edge.to);
+      if (from && to) {
+        this.line(from, to, edge);
+      }
+    }
+    this.decorate();
+    if (focus) {
+      this.node(focus)?.focus({ preventScroll: true });
+    }
+  }
+
+  /** @param {string} id */
+  node(id) {
+    return this.nodes.get(id);
+  }
+
+  /** @param {HTMLButtonElement} card @param {Item} item */
+  content(card, item) {
+    const preview = this.previews.get(item.id);
+    const heading = document.createElement("strong");
+    const body = document.createElement("span");
+    heading.textContent =
+      preview?.heading ??
+      {
+        section: "Section",
+        text: "Text",
+        passage: "Original",
+        note: "Shared note",
+      }[item.kind] ??
+      "";
+    body.textContent = item.text ?? preview?.body.slice(0, 240) ?? "Loading…";
+    card.replaceChildren(heading, body);
+  }
+
+  /** @param {Item} a @param {Item} b @param {import("./board.js").Edge} edge */
+  line(a, b, edge) {
+    const line = document.createElement("div");
+    line.className = "connector";
+    const label = document.createElement("button");
+    label.type = "button";
+    label.className = "edge";
+    label.dataset.key = edge.id;
+    label.textContent = edge.label || "Connection";
+    this.positionLine(a, b, line, label);
+    this.world.append(line, label);
+    this.nodes.set(edge.id, label);
+  }
+
+  /** @param {Item} a @param {Item} b @param {HTMLElement} line @param {HTMLElement} label */
+  positionLine(a, b, line, label) {
+    const [start, end] = endpoints(a, b);
+    if (!start || !end) {
+      return;
+    }
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    line.style.left = start.x + "px";
+    line.style.top = start.y + "px";
+    line.style.width = Math.hypot(dx, dy) + "px";
+    line.style.transform = "rotate(" + Math.atan2(dy, dx) + "rad)";
+    label.style.left = (start.x + end.x) / 2 + "px";
+    label.style.top = (start.y + end.y) / 2 + "px";
+  }
+
+  // Keep the focused DOM node and the previews mounted throughout a drag.
+  /** @param {Board} board @param {Set<string>} moved */
+  reposition(board, moved) {
+    const items = new Map(board.items.map((i) => [i.id, i]));
+    for (const id of moved) {
+      const card = this.node(id);
+      const item = items.get(id);
+      if (card && item) {
+        card.style.left = item.x + "px";
+        card.style.top = item.y + "px";
+      }
+    }
+    for (const edge of board.edges) {
+      if (!moved.has(edge.from) && !moved.has(edge.to)) {
+        continue;
+      }
+      const label = this.node(edge.id);
+      const line = label?.previousElementSibling;
+      const from = items.get(edge.from);
+      const to = items.get(edge.to);
+      if (label && line instanceof HTMLElement && from && to) {
+        this.positionLine(from, to, line, label);
+      }
+    }
+  }
+
+  decorate() {
+    for (const node of this.world.querySelectorAll("button")) {
+      node.setAttribute(
+        "aria-pressed",
+        String(node.dataset.key === this.selected),
+      );
+    }
+  }
+
+  inspect() {
+    const i = this.item();
+    const edge = this.edge();
+    element("local-actions").hidden = !i && !edge;
+    element("geometry").hidden = !i;
+    button("reverse").hidden = !edge;
+    button("edit-label").hidden = Boolean(i && !i.text);
+    element("target").replaceChildren();
+    element("detail-title").textContent = edge
+      ? "Local connection"
+      : i
+        ? i.kind[0]?.toUpperCase() + i.kind.slice(1)
+        : "Canvas";
+    const detail = element("detail");
+    if (!i || !this.current) {
+      detail.textContent = edge
+        ? (edge.label || "Connection") + " · Local to this canvas."
+        : "Drag an item to move it. Drag empty space to pan. Use the wheel to zoom around the pointer.";
+      return;
+    }
+    detail.textContent =
+      i.kind === "section"
+        ? "Moving a section moves its members. Removing it keeps them."
+        : (i.text ?? "Removing this placement keeps the project record.");
+    this.geometry(this.current.data, i);
+    this.showTarget(i);
+  }
+
+  /** @param {Board} board @param {Item} i */
+  geometry(board, i) {
+    input("pos-x").value = String(i.x);
+    input("pos-y").value = String(i.y);
+    input("size-w").value = String(i.width);
+    input("size-h").value = String(i.height);
+    const menu = select("parent");
+    menu.replaceChildren(new Option("No section", ""));
+    const members = descendants(board, i.id);
+    for (const frame of board.items) {
+      if (frame.kind === "section" && !members.has(frame.id)) {
+        menu.add(new Option(frame.text, frame.id));
+      }
+    }
+    menu.value = i.parent ?? "";
+  }
+
+  /** @param {Item} i */
+  showTarget(i) {
+    const preview = this.previews.get(i.id);
+    if (!preview) {
+      return;
+    }
+    const label = document.createElement("strong");
+    label.textContent = preview.heading;
+    const body = document.createElement("p");
+    body.textContent = preview.body;
+    const location = document.createElement("small");
+    const l = i.locator;
+    location.textContent = l
+      ? "Version " +
+        l.versionId +
+        " · Bytes " +
+        l.startByte +
+        "–" +
+        (l.endByte - 1)
+      : "Note " + i.noteId;
+    element("target").replaceChildren(label, body, location);
+  }
+
+  fetchPreviews() {
+    this.reads?.abort();
+    this.reads = new AbortController();
+    const { signal } = this.reads;
+    const queue =
+      this.current?.data.items.filter(
+        (i) => (i.noteId || i.locator) && !this.previews.has(i.id),
+      ) ?? [];
+    const worker = async () => {
+      while (!signal.aborted) {
+        const item = queue.shift();
+        if (!item) {
+          return;
+        }
+        const preview = await this.preview(item, signal).catch(() => ({
+          heading: "Unavailable",
+          body: "Cannot open this target. Reload to try again.",
+        }));
+        if (signal.aborted) {
+          return;
+        }
+        this.previews.set(item.id, preview);
+        const node = this.node(item.id);
+        if (node) {
+          this.content(node, item);
+        }
+        if (this.selected === item.id) {
+          this.showTarget(item);
+        }
+      }
+    };
+    for (let i = 0; i < 3; i++) {
+      worker().catch(() => {
+        if (!signal.aborted) {
+          status("Some previews are unavailable.");
+        }
+      });
+    }
+  }
+
+  /** @param {Item} i @param {AbortSignal} signal @returns {Promise<Preview>} */
+  async preview(i, signal) {
+    if (i.locator) {
+      const data = await this.post("/passage", i.locator, signal);
+      const locator = record(data.locator);
+      if (
+        Object.entries(i.locator).some(
+          ([field, value]) => locator[field] !== value,
+        )
+      ) {
+        throw new Error("Wrong target");
+      }
+      return { heading: text(data.origin), body: previewText(data.quote) };
+    }
+    const data = await this.post(
+      "",
+      {
+        version: 1,
+        projectId: this.project,
+        operation: "readNote",
+        id: i.noteId,
+      },
+      signal,
+    );
+    const note = record(data.note);
+    if (note.id !== i.noteId || note.projectId !== this.project) {
+      throw new Error("Wrong note");
+    }
+    return {
+      heading: "Shared note · r" + integer(note.revision),
+      body: previewText(note.text),
+    };
+  }
+
+  /** @param {{signal:AbortSignal}} options */
+  gestures(options) {
+    this.surface.addEventListener(
+      "wheel",
+      (event) => {
+        event.preventDefault();
+        this.zoom(
+          this.camera.zoom * Math.exp(-event.deltaY * 0.0015),
+          this.point(event),
+        );
+      },
+      { ...options, passive: false },
+    );
+    this.surface.addEventListener("pointerdown", (e) => this.start(e), options);
+    this.surface.addEventListener("pointermove", (e) => this.move(e), options);
+    this.surface.addEventListener("pointerup", (e) => this.finish(e), options);
+    this.surface.addEventListener(
+      "pointercancel",
+      (e) => this.cancel(e.pointerId),
+      options,
+    );
+    this.surface.addEventListener(
+      "lostpointercapture",
+      (e) => this.cancel(e.pointerId),
+      options,
+    );
+    this.surface.addEventListener(
+      "click",
+      (event) => {
+        if (event.detail === 0 && event.target instanceof Element) {
+          const key = event.target.closest("button")?.dataset.key;
+          if (key) {
+            this.choose(key);
+          }
+        }
+      },
+      options,
+    );
+    this.surface.addEventListener(
+      "keydown",
+      (event) => this.keyboard(event),
+      options,
+    );
+  }
+
+  /** @param {MouseEvent} e */
+  point(e) {
+    const bounds = this.surface.getBoundingClientRect();
+    return { x: e.clientX - bounds.left, y: e.clientY - bounds.top };
+  }
+
+  /** @param {PointerEvent} e */
+  start(e) {
+    if (this.blocked() || !this.current || e.button !== 0 || !e.isPrimary) {
+      return;
+    }
+    const node =
+      e.target instanceof Element ? e.target.closest("button") : null;
+    const id = node?.dataset.key ?? "";
+    e.preventDefault();
+    if (node) {
+      node.focus({ preventScroll: true });
+    } else {
+      this.surface.focus({ preventScroll: true });
+    }
+    const connecting = this.connecting;
+    this.choose(id);
+    if (connecting || this.edge()) {
+      return;
+    }
+    this.surface.setPointerCapture(e.pointerId);
+    this.drag = {
+      pointer: e.pointerId,
+      origin: this.point(e),
+      camera: this.camera,
+      data: this.current.data,
+      id,
+      moved: false,
+    };
+  }
+
+  /** @param {PointerEvent} e */
+  move(e) {
+    const drag = this.drag;
+    if (!drag || drag.pointer !== e.pointerId || !this.current) {
+      return;
+    }
+    const point = this.point(e);
+    const x = point.x - drag.origin.x;
+    const y = point.y - drag.origin.y;
+    if (!drag.moved && Math.hypot(x, y) < 3) {
+      return;
+    }
+    drag.moved = true;
+    if (!drag.id) {
+      this.camera = {
+        x: drag.camera.x + x,
+        y: drag.camera.y + y,
+        zoom: drag.camera.zoom,
+      };
+      this.transform();
+      return;
+    }
+    const board = this.current.data;
+    const moved = descendants(board, drag.id);
+    drag.data = {
+      ...board,
+      items: board.items.map((i) => (moved.has(i.id) ? { ...i } : i)),
+    };
+    moveGroup(
+      drag.data,
+      drag.id,
+      x / drag.camera.zoom,
+      y / drag.camera.zoom,
+      moved,
+    );
+    this.reposition(drag.data, moved);
+  }
+
+  /** @param {PointerEvent} e */
+  finish(e) {
+    const drag = this.drag;
+    if (!drag || drag.pointer !== e.pointerId || !this.current) {
+      return;
+    }
+    this.move(e);
+    this.drag = undefined;
+    if (drag.moved && drag.id) {
+      this.commit({ ...this.current, data: drag.data }, "edit");
+    }
+  }
+
+  /** @param {number} pointer */
+  cancel(pointer) {
+    if (this.drag?.pointer !== pointer) {
+      return;
+    }
+    this.camera = this.drag.camera;
+    this.drag = undefined;
+    this.paint();
+  }
+
+  /** @param {KeyboardEvent} event */
+  keyboard(event) {
+    if (event.key === "Escape") {
+      if (this.drag) {
+        this.cancel(this.drag.pointer);
+      }
+      this.connecting = "";
+      this.controls();
+      if (!this.blocked()) {
+        this.saved();
+      }
+      return;
+    }
+    if (this.blocked()) {
+      return;
+    }
+    const id =
+      event.target instanceof HTMLButtonElement
+        ? event.target.dataset.key
+        : undefined;
+    if (!id) {
+      return;
+    }
+    const step = event.shiftKey ? 40 : 8;
+    const direction = new Map([
+      ["ArrowLeft", [-step, 0]],
+      ["ArrowRight", [step, 0]],
+      ["ArrowUp", [0, -step]],
+      ["ArrowDown", [0, step]],
+    ]).get(event.key);
+    if (direction) {
+      event.preventDefault();
+      this.selected = id;
+      if (this.item()) {
+        this.change((board) =>
+          moveGroup(board, id, direction[0] ?? 0, direction[1] ?? 0),
+        );
+      }
+    }
+  }
+}

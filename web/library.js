@@ -191,6 +191,7 @@ function switchView(searching) {
 export function enableLibrary(token, project, session) {
   const library = new Library(token, project, session);
   library.bind();
+  return () => library.selection;
 }
 
 class Library {
@@ -199,6 +200,7 @@ class Library {
   cursors = [""];
   index = 0;
   position = 0;
+  /** @type {Locator|undefined} */ selection;
   reference = "";
   /** @param {string} token @param {string} project @param {Session} session */
   constructor(token, project, session) {
@@ -297,6 +299,7 @@ class Library {
   /** @param {string} message */
   clear(message) {
     this.source = undefined;
+    this.selection = undefined;
     this.reference = "";
     element("material").textContent = "Preview";
     element("original").textContent = message;
@@ -493,7 +496,8 @@ class Library {
     const before = source.text.slice(0, at);
     const startByte = encoder.encode(before).length;
     const endByte = startByte + encoder.encode(source.phrase).length;
-    this.reference = JSON.stringify({ ...source.locator, startByte, endByte });
+    this.selection = { ...source.locator, startByte, endByte };
+    this.reference = JSON.stringify(this.selection);
     input("reference").hidden = true;
     input("reference").value = "";
     element("copied").textContent = "";

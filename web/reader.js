@@ -47,7 +47,11 @@ export function openReader(token, project, onClose) {
   reader.bind();
   reader.load(true);
   input("filter").focus();
-  return { signal: reader.events.signal, close: reader.close.bind(reader) };
+  return {
+    selected: () => reader.active?.id,
+    signal: reader.events.signal,
+    close: reader.close.bind(reader),
+  };
 }
 
 const rowHeight = 68;
@@ -291,6 +295,7 @@ class Reader {
       this.notes.length ? "No matching notes" : "No notes yet",
     );
     element("pin").hidden = !this.active || Boolean(this.pinned);
+    element("place-note").hidden = element("boards").hidden || !this.active;
   }
 
   /** @param {number} position */
@@ -529,7 +534,11 @@ function commands(options) {
   window.addEventListener(
     "keydown",
     (event) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+      if (
+        element("studio").hidden &&
+        (event.ctrlKey || event.metaKey) &&
+        event.key.toLowerCase() === "k"
+      ) {
         event.preventDefault();
         if (!dialog.open) {
           show();
@@ -550,6 +559,9 @@ function populate(dialog, query) {
   const choices = element("options");
   choices.replaceChildren();
   for (const [id, title] of new Map([
+    ["boards", "Canvases"],
+    ["place-note", "Place note"],
+    ["place-passage", "Place passage"],
     ["explore", "Search project"],
     ["back", "Back to notes"],
     ["phrase", "Focus exact phrase"],
