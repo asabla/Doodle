@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  members,
+  enclosed,
+  stackCards,
   fit,
   moveGroup,
   placeNear,
@@ -66,4 +69,42 @@ test("new cards use nearby space inside a section without covering the first car
   assert.ok(next.x > item.x + item.width);
   placeNear(board, next, { x: 2000000, y: -2000000 });
   assert.deepEqual([next.x, next.y], [1000000, -1000000]);
+});
+
+test("selection encloses whole cards and clamps a nested group as a single unit", () => {
+  const board = {
+    items: [
+      { id: "f", kind: "section", x: -10, y: -20, width: 200, height: 200 },
+      {
+        id: "a",
+        kind: "text",
+        x: 0,
+        y: 0,
+        width: 160,
+        height: 80,
+        parent: "f",
+      },
+      { id: "b", kind: "text", x: 190, y: 0, width: 160, height: 80 },
+      {
+        id: "c",
+        kind: "text",
+        x: 999999,
+        y: 0,
+        width: 160,
+        height: 80,
+        parent: "f",
+      },
+    ],
+  };
+  const selected = enclosed(board, { x: 200, y: 200 }, { x: -10, y: -20 });
+  assert.deepEqual([...selected], ["f", "a"]);
+  moveGroup(board, "a", 40, -8, members(board, selected));
+  assert.deepEqual(
+    board.items.map((i) => i.x),
+    [-9, 1, 190, 1000000],
+  );
+  assert.deepEqual(
+    stackCards(board, selected, true).map((i) => i.id),
+    ["f", "b", "c", "a"],
+  );
 });

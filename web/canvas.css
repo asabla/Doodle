@@ -302,3 +302,16 @@
     bottom: 6px;
   }
 }
+
+#marquee {
+  position: absolute;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid var(--accent);
+}
+#layers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
