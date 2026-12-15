@@ -31,4 +31,6 @@ The CLI reads a private file (0600 in a 0700 directory) for each request. It use
 
 The tab keeps its bearer credential in memory. The command line uses only the approval code. No credential goes in a URL or a cookie. Revoking access prevents later reads. Close the tab to clear information already on screen.
 
+The optional [records API](records-api.md) requires `--records`. Ordinary browser approvals remain limited to startup metadata.
+
 The server exposes no source bytes or file paths. It does not run imports yet. Run `make smoke` for two-process checks and `make test PKG=./internal/server` for access and expiry tests.

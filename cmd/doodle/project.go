@@ -15,8 +15,8 @@ import (
 )
 
 type launch struct {
-	path, title          string
-	restricted, headless bool
+	path, title                   string
+	restricted, headless, records bool
 }
 
 func (l launch) open(ctx context.Context) (server.Project, io.Closer, error) {
@@ -52,8 +52,14 @@ func (l launch) open(ctx context.Context) (server.Project, io.Closer, error) {
 		return server.Project{}, nil, errors.Join(err, p.Close())
 	}
 
+	var records server.Records
+	if l.records {
+		records = p
+	}
+
 	return server.Project{
-		ID: info.ID, Title: info.Title, Revision: info.Revision, Format: info.Format,
+		Records: records,
+		ID:      info.ID, Title: info.Title, Revision: info.Revision, Format: info.Format,
 		Offline: cfg.Offline, Restricted: cfg.Restricted, Workers: cfg.Workers, Headless: l.headless,
 	}, p, nil
 }
@@ -63,7 +69,7 @@ func owner(args []string, out io.Writer) error {
 	switch {
 	case args[0] == "status" && len(args) == 2:
 		method = http.MethodGet
-	case args[0] == "approve" && len(args) == 3 && args[2] != "":
+	case (args[0] == "approve" || args[0] == "approve-records") && len(args) == 3 && args[2] != "":
 		path += "/" + url.PathEscape(args[2])
 	case args[0] == "revoke" && len(args) == 2:
 	default:
@@ -80,6 +86,10 @@ func owner(args []string, out io.Writer) error {
 
 	defer func() { _ = response.Body.Close() }()
 
+	return ownerReply(response, method, out)
+}
+
+func ownerReply(response *http.Response, method string, out io.Writer) error {
 	if response.StatusCode == http.StatusNoContent && method == http.MethodPost {
 		return nil
 	}

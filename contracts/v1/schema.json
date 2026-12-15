@@ -242,15 +242,50 @@
       "required": ["version", "operation", "projectId", "sourceVersionId", "selector"],
       "additionalProperties": false
     },
+    "CreateNote": {
+      "type": "object",
+      "properties": {
+        "version": {"const": 1},
+        "operation": {"const": "createNote"},
+        "projectId": {"$ref": "#/$defs/ID"},
+        "key": {"$ref": "#/$defs/ID"},
+        "text": {"type": "string", "minLength": 1}
+      },
+      "required": ["version", "operation", "projectId", "key", "text"],
+      "additionalProperties": false
+    },
+    "ReadNote": {
+      "type": "object",
+      "properties": {
+        "version": {"const": 1},
+        "operation": {"const": "readNote"},
+        "projectId": {"$ref": "#/$defs/ID"},
+        "id": {"$ref": "#/$defs/ID"}
+      },
+      "required": ["version", "operation", "projectId", "id"],
+      "additionalProperties": false
+    },
+    "ListNotes": {
+      "type": "object",
+      "properties": {
+        "version": {"const": 1},
+        "operation": {"const": "listNotes"},
+        "projectId": {"$ref": "#/$defs/ID"},
+        "cursor": {"oneOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+        "limit": {"type": "integer", "minimum": 1, "maximum": 100}
+      },
+      "required": ["version", "operation", "projectId", "cursor", "limit"],
+      "additionalProperties": false
+    },
     "Request": {
-      "oneOf": [{"$ref": "#/$defs/Discover"}, {"$ref": "#/$defs/ReadChanges"}, {"$ref": "#/$defs/EditNote"}, {"$ref": "#/$defs/Cancel"}, {"$ref": "#/$defs/Resolve"}]
+      "oneOf": [{"$ref": "#/$defs/Discover"}, {"$ref": "#/$defs/ReadChanges"}, {"$ref": "#/$defs/EditNote"}, {"$ref": "#/$defs/CreateNote"}, {"$ref": "#/$defs/ReadNote"}, {"$ref": "#/$defs/ListNotes"}, {"$ref": "#/$defs/Cancel"}, {"$ref": "#/$defs/Resolve"}]
     },
     "Capabilities": {
       "type": "object",
       "properties": {
         "version": {"const": 1},
         "kind": {"const": "capabilities"},
-        "operations": {"type": "array", "items": {"enum": ["discover", "changes", "editNote", "cancel", "resolve"]}}
+        "operations": {"type": "array", "items": {"enum": ["discover", "changes", "editNote", "cancel", "resolve", "createNote", "readNote", "listNotes"]}}
       },
       "required": ["version", "kind", "operations"],
       "additionalProperties": false
@@ -297,8 +332,29 @@
       "required": ["version", "kind", "code", "currentRevision"],
       "additionalProperties": false
     },
+    "Notes": {
+      "type": "object",
+      "properties": {
+        "version": {"const": 1},
+        "kind": {"const": "notes"},
+        "items": {"type": "array", "items": {"$ref": "#/$defs/Note"}},
+        "next": {"oneOf": [{"type": "string", "minLength": 1}, {"type": "null"}]}
+      },
+      "required": ["version", "kind", "items", "next"],
+      "additionalProperties": false
+    },
+    "ReadResult": {
+      "type": "object",
+      "properties": {
+        "version": {"const": 1},
+        "kind": {"const": "note"},
+        "note": {"$ref": "#/$defs/Note"}
+      },
+      "required": ["version", "kind", "note"],
+      "additionalProperties": false
+    },
     "Response": {
-      "oneOf": [{"$ref": "#/$defs/Capabilities"}, {"$ref": "#/$defs/Changes"}, {"$ref": "#/$defs/Saved"}, {"$ref": "#/$defs/Resolved"}, {"$ref": "#/$defs/Cancellation"}, {"$ref": "#/$defs/Failure"}]
+      "oneOf": [{"$ref": "#/$defs/Capabilities"}, {"$ref": "#/$defs/Changes"}, {"$ref": "#/$defs/Saved"}, {"$ref": "#/$defs/ReadResult"}, {"$ref": "#/$defs/Notes"}, {"$ref": "#/$defs/Resolved"}, {"$ref": "#/$defs/Cancellation"}, {"$ref": "#/$defs/Failure"}]
     }
   }
 }

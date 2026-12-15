@@ -14,7 +14,7 @@ import (
 	"github.com/asabla/Doodle/internal/server"
 )
 
-const usage = "usage: doodle version | licenses | serve [--port 0] [--project DIR [--create TITLE] [--restricted] [--headless]] | status OWNER_FILE | approve OWNER_FILE CODE | revoke OWNER_FILE | config show|reset|revoke"
+const usage = "usage: doodle version | licenses | serve [--port 0] [--project DIR [--create TITLE] [--restricted] [--headless] [--records]] | status OWNER_FILE | approve OWNER_FILE CODE | approve-records OWNER_FILE CODE | revoke OWNER_FILE | config show|reset|revoke"
 
 //go:embed NOTICES.txt
 var notices string
@@ -53,7 +53,7 @@ func run(args []string, out io.Writer) error {
 		_, err := io.WriteString(out, notices)
 
 		return err
-	case "status", "approve", "revoke":
+	case "status", "approve", "approve-records", "revoke":
 		return owner(args, out)
 	case "config":
 		return config(args[1:], out)
@@ -73,6 +73,7 @@ func serve(args []string, out io.Writer) error {
 	flags.Func("create", "Create a new project with this title", required(&project.title))
 	flags.BoolVar(&project.restricted, "restricted", false, "Ignore project overrides and force offline mode")
 	flags.BoolVar(&project.headless, "headless", false, "Allow project access only over the private CLI socket")
+	flags.BoolVar(&project.records, "records", false, "Enable owner note mutations and project change reads")
 	port := flags.Int("port", 0, "Loopback port. Zero selects an available port.")
 
 	if err := flags.Parse(args); err != nil {

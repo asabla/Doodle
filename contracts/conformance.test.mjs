@@ -112,3 +112,45 @@ test("North Sound selectors count UTF-8 bytes from the original log", () => {
     "Port engine started.",
   );
 });
+
+test("note operations extend v1 without changing edit or discovery fixtures", () => {
+  const request = { version: 1, projectId: "north" };
+  const note = {
+    projectId: "north",
+    id: "n1",
+    revision: 1,
+    text: "Mooring log",
+    referenceIds: [],
+  };
+  const page = { version: 1, kind: "notes", items: [note], next: null };
+  for (const [command, response] of [
+    [
+      { ...request, operation: "createNote", key: "k", text: note.text },
+      { version: 1, kind: "saved", note },
+    ],
+    [
+      { ...request, operation: "readNote", id: note.id },
+      { version: 1, kind: "note", note },
+    ],
+    [{ ...request, operation: "listNotes", cursor: null, limit: 1 }, page],
+  ]) {
+    assert.ok(validRequest(command));
+    assert.ok(matches(schema.$defs.Response, response));
+    checkReply(command, response);
+  }
+  assert.equal(
+    validRequest({ ...request, operation: "createNote", text: note.text }),
+    false,
+  );
+  assert.equal(
+    validRequest({ ...request, operation: "listNotes", limit: 1 }),
+    false,
+  );
+  assert.equal(
+    matches(schema.$defs.Response, {
+      ...page,
+      items: [{ ...note, privatePath: "x" }],
+    }),
+    false,
+  );
+});
