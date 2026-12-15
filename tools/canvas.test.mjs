@@ -51,10 +51,10 @@ async function setup(t, links = false) {
   const projectId = cli(["status", owner]).id;
   const log = resolve("testdata/north-sound/inputs/vessel-log.txt");
   cli(["add", owner, projectId, "original", log]);
-  cli(
+  const noteId = cli(
     ["note", owner, projectId, "note"],
     "Station H07\nPeak at 08:42 UTC. Check the ship clock before comparing the two readings.",
-  );
+  ).note.id;
   const call = (body) =>
     cli(["canvas", owner], JSON.stringify({ version: 1, projectId, ...body }));
   const load = (id) => call({ operation: "load", id, revision: 0 });
@@ -93,7 +93,18 @@ async function setup(t, links = false) {
   }
   const editNote = (id, value) =>
     cli(["edit", owner, projectId, id, "1", "update"], value);
-  return { page, load, call, login, click, label, saved, errors, editNote };
+  return {
+    page,
+    load,
+    call,
+    login,
+    click,
+    label,
+    saved,
+    errors,
+    editNote,
+    noteId,
+  };
 }
 
 test(
@@ -352,7 +363,7 @@ test(
   "read an exact repeated passage and the latest note beside the board",
   { timeout: 45000 },
   async (t) => {
-    const { page, load, click, label, saved, errors, editNote } =
+    const { page, load, click, label, saved, errors, editNote, call } =
       await setup(t);
     await click("Place note");
     await click("New canvas");
@@ -413,6 +424,40 @@ test(
       "read-beside",
     );
 
+    const savedPassage = load(id).document.items.find(
+      (item) => item.kind === "passage",
+    );
+    const startByte = Buffer.byteLength(
+      original.slice(0, original.indexOf("Holding position.")),
+    );
+    const wrong = {
+      ...savedPassage,
+      id: "earlier",
+      locator: {
+        ...savedPassage.locator,
+        startByte,
+        endByte: startByte + Buffer.byteLength("Holding position."),
+      },
+    };
+    call({
+      operation: "save",
+      id: "other",
+      key: "other",
+      expectedRevision: 0,
+      document: {
+        title: "Other log",
+        items: [wrong, { ...savedPassage, id: "same" }],
+        edges: [],
+      },
+    });
+    await click("Find placements");
+    const choices = page.getByLabel("Placement on Other log");
+    await choices.waitFor();
+    assert.equal(await choices.locator("option").count(), 1);
+    assert.equal(await choices.inputValue(), "same");
+    await page.keyboard.press("Escape");
+    await page.locator("#places").waitFor({ state: "hidden" });
+
     // A different occurrence can have identical text and the same file hash.
     await page.route(
       "**/api/v1/passage",
@@ -433,6 +478,95 @@ test(
     await saved(3);
     await page.locator("#canvas-reader").waitFor({ state: "hidden" });
     assert.equal(load(id).revision, 3);
+    assert.deepEqual(errors, []);
+  },
+);
+
+test(
+  "locate a shared note across pages, reject stale results and reveal a folded destination",
+  { timeout: 45000 },
+  async (t) => {
+    const { page, load, click, saved, call, noteId, errors } = await setup(t);
+    const note = (id, x) => ({
+      id,
+      kind: "note",
+      noteId,
+      x,
+      y: 60,
+      width: 155,
+      height: 90,
+    });
+    const save = (id, items, expectedRevision = 0) =>
+      call({
+        operation: "save",
+        id,
+        key: "save-" + id + "-" + expectedRevision,
+        expectedRevision,
+        document: { title: "Log", items, edges: [] },
+      });
+    save("a", [note("original", 0)]);
+    for (let i = 1; i <= 7; i++) {
+      save("empty-" + i, []);
+    }
+    const items = [
+      card("frame", 0, 0, { kind: "section", width: 550, height: 225 }),
+      note("first", 40),
+      { ...note("second", 300), parent: "frame" },
+    ];
+    save("z", items);
+    await click("Canvases");
+    await saved(1);
+    const boards = page.locator("#board-list");
+    await boards.selectOption("z");
+    const frame = page.locator(".section");
+    await frame.click({ position: { x: 12, y: 14 } });
+    await click("Collapse");
+    await boards.selectOption("a");
+    await page.locator('[data-key="original"]').click();
+    const next = async () => {
+      await click("Find placements");
+      await page.getByText(/Page 1 · 1 placement · More/).waitFor();
+      await click("Next canvases");
+      await page.getByText(/Page 2 · 2 placements/).waitFor();
+      await page.locator("#places-list select").selectOption("second");
+    };
+    await next();
+    save("z", items, 1);
+    await click("Show on canvas");
+    await page.getByText(/The destination changed/).waitFor();
+    assert.equal(await boards.inputValue(), "a");
+    assert.equal(
+      await page.locator(".note").getAttribute("aria-pressed"),
+      "true",
+    );
+    await next();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await saved(2);
+    assert.equal(await boards.inputValue(), "z");
+    assert.equal(await frame.getAttribute("aria-expanded"), "true");
+    const cardNode = page.locator('[data-key="second"]');
+    assert.equal(await cardNode.getAttribute("aria-pressed"), "true");
+    assert.equal(
+      await page.evaluate(() => document.activeElement.dataset.key),
+      "second",
+    );
+    const rect = await cardNode.boundingBox();
+    const area = await page.locator("#surface").boundingBox();
+    assert.ok(Math.abs(rect.x + rect.width / 2 - area.x - area.width / 2) < 2);
+    assert.deepEqual(load("z").document.items, items);
+    await page.keyboard.press("ArrowRight");
+    await saved(3);
+    await click("Find placements");
+    await page.getByText(/Page 1 · 1 placement/).waitFor();
+    await click("Next canvases");
+    await page.getByText(/Page 2 · 2 placements/).waitFor();
+    await page.locator("#places-list select").selectOption("first");
+    await click("Show on canvas");
+    await page.locator('[data-key="first"][aria-pressed="true"]').waitFor();
+    await click("Undo");
+    await saved(4);
+    assert.deepEqual(load("z").document.items, items);
     assert.deepEqual(errors, []);
   },
 );

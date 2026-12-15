@@ -4,5 +4,5 @@ package web
 
 import "embed"
 
-//go:embed index.html app.js canvas.js ink.js canvas-reader.js connections.js relationships.js board.js canvas.css reader.js library.js status.js style.css
+//go:embed index.html app.js canvas.js ink.js canvas-reader.js places.js connections.js relationships.js board.js canvas.css reader.js library.js status.js style.css
 var assets embed.FS
