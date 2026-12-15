@@ -97,11 +97,11 @@ func TestProcessLock(t *testing.T) {
 
 	child(t, dir, "busy", 0)
 	closeProject(t, p)
-	checkRows(t, filepath.Join(dir, database), 2)
+	checkRows(t, filepath.Join(dir, database), len(steps))
 }
 
 func TestInterruptedMigration(t *testing.T) {
-	for _, at := range []string{"backup-create", "backup-copy", "backup-sync", "backup-link", "backup-unlink", "backup-ready", "schema", "version", "commit"} {
+	for _, at := range []string{"backup-create", "backup-copy", "backup-sync", "backup-link", "backup-unlink", "backup-ready", "schema-2", "version-2", "schema-3", "version-3", "commit"} {
 		t.Run(at, func(t *testing.T) {
 			dir := fixture(t)
 			path := filepath.Join(dir, database)
@@ -109,7 +109,7 @@ func TestInterruptedMigration(t *testing.T) {
 
 			expected := 1
 			if at == "commit" {
-				expected = 2
+				expected = len(steps)
 			}
 
 			checkRows(t, path, expected)
@@ -120,7 +120,7 @@ func TestInterruptedMigration(t *testing.T) {
 			}
 
 			closeProject(t, p)
-			checkRows(t, path, 2)
+			checkRows(t, path, len(steps))
 
 			backups, err := filepath.Glob(filepath.Join(dir, "before-v1-*.sqlite"))
 			if err != nil || len(backups) == 0 {
@@ -153,11 +153,16 @@ func checkRows(t *testing.T, path string, format int) {
 		t.Fatalf("version %d want %d: %v", version, format, err)
 	}
 
+	var tables int
+	if err := db.QueryRow("SELECT count(*) FROM sqlite_schema WHERE name IN ('research_changes','research_records')").Scan(&tables); err != nil || tables != map[bool]int{false: 0, true: 2}[format >= 3] {
+		t.Fatal("unexpected research table count", tables, err)
+	}
+
 	for query, want := range map[string]string{
 		"SELECT id||':'||title FROM project":                                      "p1:North",
 		"SELECT group_concat(id ORDER BY id) FROM objects":                        "n1,s1",
 		"SELECT group_concat(src||'>'||dst) FROM links":                           "n1>s1",
-		"SELECT count(*) FROM pragma_table_info('project') WHERE name='revision'": map[int]string{1: "0", 2: "1"}[format],
+		"SELECT count(*) FROM pragma_table_info('project') WHERE name='revision'": map[bool]string{false: "0", true: "1"}[format >= 2],
 	} {
 		var got string
 		if err := db.QueryRow(query).Scan(&got); err != nil || got != want {
@@ -165,7 +170,7 @@ func checkRows(t *testing.T, path string, format int) {
 		}
 	}
 
-	if format == 2 {
+	if format >= 2 {
 		var revision int
 		if err := db.QueryRow("SELECT revision FROM project").Scan(&revision); err != nil || revision != 1 {
 			t.Fatal(revision, err)
@@ -213,5 +218,43 @@ func TestVersionGuards(t *testing.T) {
 	list, err := os.ReadDir(dir)
 	if err != nil || len(list) != 1 {
 		t.Fatal("unexpected project writes", err)
+	}
+}
+
+func TestUpgradeExistingRevision(t *testing.T) {
+	dir := fixture(t)
+
+	db, err := connect(filepath.Join(dir, database))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = db.Exec("ALTER TABLE project ADD COLUMN revision INTEGER NOT NULL DEFAULT 1; UPDATE project SET revision=17; PRAGMA user_version=2;")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := Open(dir, true); !errors.Is(err, ErrUpgrade) {
+		t.Fatal(err)
+	}
+
+	p, err := Open(dir, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeProject(t, p)
+
+	info := inspect(t, p)
+	if info.ID != "p1" || info.Revision != 17 || info.Title != "North" || info.Format != len(steps) {
+		t.Fatal(info)
+	}
+
+	changes, err := p.Changes(t.Context(), "p1", 0, 10)
+	if err != nil || len(changes) != 0 {
+		t.Fatal("upgrade invented history", changes, err)
 	}
 }
