@@ -1,6 +1,6 @@
 # Search a running project offline
 
-Use `doodle serve --project DIR --search`. The owner file gives access to text excerpts. Regular browser and records grants do not permit searches. Use the owner file path and intended project ID. The phrase comes from standard input to keep private searches out of command arguments.
+Use `doodle serve --project DIR --search`. The owner file gives access to excerpts and complete supported original text. Browser searches require separate [library approval](serve.md#allow-a-tab-to-search-the-library). Use the owner file path and intended project ID. The phrase comes from standard input to keep private searches out of command arguments.
 
 ```sh
 printf '%s' 'Port engine started.' | doodle search "$OWNER" "$PROJECT"

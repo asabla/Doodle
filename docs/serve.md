@@ -34,3 +34,13 @@ The tab keeps its bearer credential in memory. The command line uses only the ap
 The optional [records API](records-api.md) requires `--records`. Ordinary browser approvals remain limited to startup metadata.
 
 The server exposes no source bytes or file paths. The optional [import route](imports.md) accepts bytes only from the private owner client with `--imports`. Run `make smoke` for two-process checks and `make test PKG=./internal/server` for access and expiry tests.
+
+## Allow a tab to search the library
+
+Start `doodle serve --project DIR --records --search`. In a second terminal, use `doodle approve-library OWNER_FILE CODE` only for a tab you intend to trust with the entire searchable project. This grants access to notes, project change metadata, search excerpts from notes, questions and sources, and **complete supported original text**, including older versions. The same ten-minute limit, single approved tab and revocation rules apply.
+
+This command requires both flags and a browser session. The two narrower approval commands keep their existing permissions. Replacing a library tab with a records tab removes library access. Neither tab can import files, rebuild the index or edit records.
+
+A client uses same-origin JSON POST requests with the approved tab's bearer header. The search endpoint is `/api/v1/search`. Include projectId, phrase, kind (empty for all), history, limit, cursor (initially empty) and rebuild (false). The [locator and passage reply](search.md#reopen-a-passage) also apply to `/api/v1/passage`. Treat a 409 response as a changed result set. Discard pagination and search again. A missing original returns 404. Treat 403 as a refused request. A revocation during a lookup prevents the server from returning the result. It cannot recall data already sent.
+
+Run `make smoke` to compare the three approvals on one project. Run `make race PKG=./internal/server` to exercise revocation while reading.

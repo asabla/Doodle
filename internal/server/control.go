@@ -95,24 +95,14 @@ func (c *control) rotate() error {
 func (c *control) handler(a *access) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /status", a.status)
-	mux.HandleFunc("POST /approve/{code}", func(w http.ResponseWriter, r *http.Request) {
-		if !a.approve(r.PathValue("code")) {
-			w.WriteHeader(http.StatusForbidden)
-			return
-		}
-
-		w.WriteHeader(http.StatusNoContent)
-	})
+	mux.HandleFunc("POST /approve/{code}", a.approval(metadataOnly))
 
 	if a.project.Records != nil {
-		mux.HandleFunc("POST /approve-records/{code}", func(w http.ResponseWriter, r *http.Request) {
-			if !a.authorize(r.PathValue("code"), true) {
-				w.WriteHeader(http.StatusForbidden)
-				return
-			}
+		mux.HandleFunc("POST /approve-records/{code}", a.approval(readRecords))
 
-			w.WriteHeader(http.StatusNoContent)
-		})
+		if a.project.Search != nil && !a.project.Headless {
+			mux.HandleFunc("POST /approve-library/{code}", a.approval(readLibrary))
+		}
 	}
 
 	mux.HandleFunc("POST /revoke", func(w http.ResponseWriter, _ *http.Request) {
@@ -213,7 +203,7 @@ func (c *control) operation(a *access, w http.ResponseWriter, r *http.Request) b
 	case r.URL.Path == passagePath && a.project.Search != nil:
 		a.passage(w, r, func() bool { return c.granted(a, r) })
 	case r.URL.Path == searchPath && a.project.Search != nil:
-		c.search(a, w, r)
+		a.search(w, r, func() bool { return c.granted(a, r) }, true)
 	case r.URL.Path == importPath && a.project.Imports != nil:
 		c.receive(a, w, r)
 	case r.URL.Path == "/api/v1" && a.project.Records != nil:

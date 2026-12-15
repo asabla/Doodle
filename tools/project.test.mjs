@@ -454,3 +454,132 @@ test(
     await second.stop();
   },
 );
+
+test(
+  "only explicit library approval permits browser search and original text",
+  { timeout: 20000 },
+  async (t) => {
+    const opts = await workspace(t);
+    const binary = join(opts.cwd, "doodle");
+    await copyFile("bin/doodle", binary);
+    const service = await start(
+      t,
+      binary,
+      opts,
+      "--create",
+      "Log",
+      "--imports",
+      "--search",
+      "--records",
+    );
+    const { owner, url } = service;
+    const cli = (args, input) =>
+      execFileSync(binary, args, {
+        ...opts,
+        input,
+        encoding: "utf8",
+        timeout: 4000,
+      });
+    const projectId = JSON.parse(cli(["status", owner])).id;
+    const receipt = JSON.parse(
+      cli(["add", owner, projectId, "original", "-"], "Harbour log"),
+    ).entries[0].receipt;
+    const locator = {
+      version: 1,
+      projectId,
+      id: receipt.sourceId,
+      versionId: receipt.versionId,
+      sha256: receipt.sha256,
+      startByte: 0,
+      endByte: 7,
+    };
+    const q = {
+      projectId,
+      phrase: "Harbour",
+      kind: "source",
+      limit: 5,
+      history: false,
+      cursor: "",
+      rebuild: false,
+    };
+    async function approve(command) {
+      const response = await fetch(new URL("/api/session", url), {
+        method: "POST",
+        headers: { Origin: url.origin },
+        signal: t.signal,
+      });
+      const pair = await response.json();
+      cli([command, owner, pair.code]);
+      return pair.token;
+    }
+    async function post(path, body, token, status, origin = url.origin) {
+      const headers = {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + token,
+      };
+      if (origin) headers.Origin = origin;
+      const response = await fetch(new URL("/api/v1" + path, url), {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+        signal: t.signal,
+      });
+      assert.equal(response.status, status, path);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      if (status === 200) return response.json();
+      assert.doesNotMatch(await response.text(), /Harbour/);
+    }
+    for (const name of ["approve", "approve-records"]) {
+      const limited = await approve(name);
+      await post("/search", q, limited, 403);
+      await post("/passage", locator, limited, 403);
+    }
+    const token = await approve("approve-library");
+    await post("/passage", locator, token, 403, "");
+    await post("/search", { ...q, rebuild: true }, token, 403);
+    const result = await post("/search", q, token, 200);
+    assert.equal(result.matches[0].versionId, receipt.versionId);
+    assert.equal(
+      (await post("/passage", locator, token, 200)).quote,
+      "Harbour",
+    );
+    const denied = await post(
+      "",
+      {
+        version: 1,
+        projectId,
+        operation: "createNote",
+        text: "draft",
+        key: "test",
+      },
+      token,
+      200,
+    );
+    assert.equal(denied.kind, "error");
+    await post("/import", {}, token, 404);
+    const replacement = await approve("approve-records");
+    await post("/search", q, token, 403);
+    await post("/passage", locator, replacement, 403);
+    await service.stop();
+    const notesOnly = await start(t, binary, opts, "--records");
+    const pending = await fetch(new URL("/api/session", notesOnly.url), {
+      method: "POST",
+      headers: { Origin: notesOnly.url.origin },
+      signal: t.signal,
+    });
+    const { code } = await pending.json();
+    const res = spawnSync(
+      binary,
+      ["approve-library", notesOnly.owner, code],
+      opts,
+    );
+    assert.equal(res.status, 1);
+    cli(["approve-records", notesOnly.owner, code]);
+    const absent = await fetch(new URL("/api/v1/search", notesOnly.url), {
+      method: "POST",
+      signal: t.signal,
+    });
+    assert.equal(absent.status, 404);
+    await notesOnly.stop();
+  },
+);
