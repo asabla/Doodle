@@ -130,6 +130,58 @@ export function readBoard(value, project) {
   return { title: text(raw.title), items, edges };
 }
 
+// Only the view uses compact geometry and substituted endpoints. Every
+// edit still starts with the complete board, including hidden descendants.
+/** @param {Board} board @param {Set<string>} folded */
+export function foldedView(board, folded) {
+  /** @type {Map<string,string>} */ const hidden = new Map();
+  /** @type {Map<string,number>} */ const counts = new Map();
+  /** @type {Set<string>} */ const redirected = new Set();
+  if (!folded.size) {
+    return { board, hidden, counts, redirected };
+  }
+  const index = new Map(board.items.map((i) => [i.id, i]));
+  for (const item of board.items) {
+    let parent = item.parent;
+    let outer = "";
+    for (let remaining = index.size; parent && remaining > 0; remaining--) {
+      if (folded.has(parent)) {
+        outer = parent;
+      }
+      parent = index.get(parent)?.parent;
+    }
+    if (outer) {
+      hidden.set(item.id, outer);
+      counts.set(outer, (counts.get(outer) ?? 0) + 1);
+    }
+  }
+  const items = board.items
+    .filter((i) => !hidden.has(i.id))
+    .map((i) => (folded.has(i.id) && i.kind === "section" ? compact(i) : i));
+  const edges = [];
+  for (const edge of board.edges) {
+    const from = hidden.get(edge.from) ?? edge.from;
+    const to = hidden.get(edge.to) ?? edge.to;
+    if (from === to) {
+      continue;
+    }
+    if (from !== edge.from || to !== edge.to) {
+      redirected.add(edge.id);
+    }
+    edges.push({ ...edge, from, to });
+  }
+  return { board: { ...board, items, edges }, hidden, counts, redirected };
+}
+
+/** @param {Item} item */
+export function compact(item) {
+  return {
+    ...item,
+    width: Math.min(item.width, 230),
+    height: Math.min(item.height, 66),
+  };
+}
+
 /** @param {Board} board @param {string} id */
 export function descendants(board, id) {
   return members(board, new Set([id]));

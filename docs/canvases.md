@@ -97,3 +97,11 @@ Use **Draw…** to select Freehand, Rectangle, Ellipse or Diamond. Drag on the b
 With the keyboard, use the arrows to position the cursor. Hold Shift for larger steps. Press Space to start, move to the next position and press Enter to finish. For a freehand path, press Space at each intermediate point.
 
 Select a stroke near its line. Use its size handle, section control or connectors as for other placements. Shapes have a minimum size of 48 units per side. Long strokes are sampled less densely to keep the endpoints and stay within the point limit. Undo removes the whole gesture.
+
+## Collapse a section
+
+Select a section and choose **Collapse**. The frame shows how many placements it hides. Choose **Expand** to see its members again. Inner sections keep their own state. The view stays in this editor session when you switch boards or choose **Reload**. Closing the tab or ending access clears it. Folding and expanding never write a board revision.
+
+Internal lines disappear while their endpoints are hidden. Lines that cross a collapsed boundary end at the visible section and have a dashed label. Select the label and choose **Show endpoints** to expand the relevant sections and inspect the actual placements before editing the line. The stored endpoints never change when you collapse, expand or move a section.
+
+Selection boxes and Select All operate on visible items. A move still translates every descendant once. Removing a collapsed frame keeps its members and removes only lines attached to that frame. Expand a section before resizing it or assigning a new member to it.

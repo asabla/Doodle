@@ -445,3 +445,25 @@
 #board-area:has(#sketch:not([hidden])) #empty-board {
   visibility: hidden;
 }
+
+#world .section[aria-expanded="false"] {
+  background: var(--tint);
+  border-style: solid;
+}
+#world .section[aria-expanded="false"] span {
+  white-space: nowrap;
+  top: 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  bottom: auto;
+}
+#world .section small {
+  position: absolute;
+  bottom: 5px;
+  left: 14px;
+  color: var(--sub);
+}
+#world .redirected {
+  border-style: dashed;
+  border-width: 2px;
+}

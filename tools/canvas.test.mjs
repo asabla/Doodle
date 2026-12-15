@@ -528,3 +528,89 @@ test(
     assert.deepEqual(errors, []);
   },
 );
+
+test(
+  "fold nested sections and move hidden ink without changing the saved endpoints",
+  { timeout: 45000 },
+  async (t) => {
+    const items = [
+      card("Outer", -400, -210, { kind: "section", width: 440, height: 380 }),
+      card("Inner", -350, -135, {
+        parent: "Outer",
+        kind: "section",
+        width: 300,
+        height: 240,
+      }),
+      {
+        id: "ink",
+        kind: "stroke",
+        x: -310,
+        y: -55,
+        width: 180,
+        height: 80,
+        parent: "Inner",
+        points: [
+          { x: 0, y: 5000 },
+          { x: 4000, y: 9000 },
+          { x: 10000, y: 0 },
+        ],
+      },
+      card("log", 200, -35),
+    ];
+    const edges = [
+      { id: "internal", from: "Inner", to: "ink", label: "Timing" },
+      { id: "outside", from: "ink", to: "log", label: "Check log" },
+    ];
+    const { page, read, saved, click, errors, login } = await openBoard(
+      t,
+      items,
+      edges,
+    );
+    const outer = page.locator('.section[data-key="Outer"]');
+    const inner = page.locator('.section[data-key="Inner"]');
+    await inner.click({ position: { x: 22, y: 15 } });
+    await click("Collapse");
+    await outer.click({ position: { x: 22, y: 15 } });
+    await click("Collapse");
+    assert.equal(await page.locator(".placement").count(), 2);
+    assert.equal(await page.locator(".edge").count(), 1);
+    assert.equal(await page.locator(".redirected").innerText(), "Check log");
+    assert.equal(await page.getByText("2 hidden", { exact: true }).count(), 1);
+    assert.deepEqual(read().items, items);
+    await page.keyboard.press("Control+a");
+    assert.equal(
+      await page.locator('.placement[aria-pressed="true"]').count(),
+      2,
+    );
+    await page.keyboard.press("Escape");
+    await outer.click({ position: { x: 18, y: 15 } });
+    await page.keyboard.press("ArrowRight");
+    await saved(2);
+    assert.deepEqual(
+      read().items.map((i) => i.x),
+      [-392, -342, -302, 200],
+    );
+    assert.equal(read().items[0].width, 440);
+    assert.deepEqual(read().edges, edges);
+    await click("Expand");
+    assert.equal(await inner.getAttribute("aria-expanded"), "false");
+    await click("Check log");
+    assert.equal(await page.locator("#remove").isVisible(), false);
+    await click("Show endpoints");
+    assert.equal(await page.locator(".placement").count(), 4);
+    assert.equal(await page.locator(".edge").count(), 2);
+    await click("Undo");
+    await saved(3);
+    assert.deepEqual(read().items, items);
+    assert.deepEqual(read().edges, edges);
+    await outer.click({ position: { x: 18, y: 15 } });
+    await click("Collapse");
+    await click("Reload");
+    await page.getByText("2 hidden", { exact: true }).waitFor();
+    await login();
+    await click("Canvases");
+    await saved(3);
+    assert.equal(await page.locator(".placement").count(), 4);
+    assert.deepEqual(errors, []);
+  },
+);

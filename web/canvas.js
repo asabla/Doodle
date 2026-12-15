@@ -14,6 +14,8 @@ import {
   moveGroup,
   members,
   enclosed,
+  foldedView,
+  compact,
   drawFrame,
   wrapFrame,
   insertFrame,
@@ -135,6 +137,9 @@ class Studio {
   /** @type {Edit|undefined} */ pending;
   /** @type {Board[]} */ past = [];
   /** @type {Board[]} */ future = [];
+  /** @type {Map<string,Set<string>>} */ folds = new Map();
+  /** @type {Set<string>} */ folded = new Set();
+  /** @type {ReturnType<typeof foldedView>|undefined} */ view;
   /** @type {Map<string,Camera>} */ cameras = new Map();
   /** @type {Map<string,HTMLButtonElement>} */ nodes = new Map();
   /** @type {Map<string,Preview>} */ previews = new Map();
@@ -234,6 +239,8 @@ class Studio {
       "add-section": () => this.insert("section"),
       "draw-frame": () => this.drawMode(!this.drawing),
       wrap: () => this.wrap(),
+      "fold-section": () => this.toggleFold(),
+      "reveal-ends": () => this.reveal(),
       connect: () => this.connect(),
       "edit-label": () => this.editLabel(),
       "new-start": () => this.reconnect("from"),
@@ -304,6 +311,10 @@ class Studio {
     this.clearWire();
     this.token = "";
     this.current = undefined;
+    this.view = undefined;
+    this.folds.clear();
+    this.folded.clear();
+    this.cameras.clear();
     this.pending = undefined;
     this.drag = undefined;
     element("marquee").hidden = true;
@@ -499,6 +510,15 @@ class Studio {
     this.selected = this.connecting = "";
     this.past = [];
     this.future = [];
+    const sections = new Set(
+      this.current.data.items
+        .filter((i) => i.kind === "section")
+        .map((i) => i.id),
+    );
+    this.folded = new Set(
+      [...(this.folds.get(id) ?? [])].filter((key) => sections.has(key)),
+    );
+    this.folds.set(id, this.folded);
     this.camera = this.cameras.get(id) ?? this.frame();
     this.previews.clear();
     this.paint();
@@ -581,6 +601,8 @@ class Studio {
       this.pending = undefined;
       this.connecting = "";
       if (action === "new") {
+        this.folded = new Set();
+        this.folds.set(next.id, this.folded);
         this.camera = this.frame();
         this.selected = "";
       }
@@ -687,6 +709,7 @@ class Studio {
     if (this.pending && !this.busy) {
       element("properties").scrollTop = 0;
     }
+    button("reveal-ends").disabled = disabled;
     element("layers").inert = disabled;
     element("geometry").inert = element("local-actions").inert = disabled;
     this.placementControl();
@@ -752,6 +775,46 @@ class Studio {
       status("Drag around whole items to group them. Escape cancels.");
       this.surface.focus();
     }
+  }
+
+  toggleFold() {
+    const item = this.item();
+    if (!item || item.kind !== "section" || this.blocked()) {
+      return;
+    }
+    if (!this.folded.delete(item.id)) {
+      this.folded.add(item.id);
+    }
+    this.refreshView();
+    this.node(item.id)?.focus({ preventScroll: true });
+  }
+
+  reveal() {
+    const edge = this.edge();
+    if (!edge || !this.current || this.blocked()) {
+      return;
+    }
+    const source = this.current.data.items;
+    const parents = new Map(source.map((i) => [i.id, i.parent]));
+    for (const id of [edge.from, edge.to]) {
+      let parent = parents.get(id);
+      for (let remaining = parents.size; parent && remaining > 0; remaining--) {
+        this.folded.delete(parent);
+        parent = parents.get(parent);
+      }
+    }
+    this.refreshView();
+    this.fit();
+    this.node(edge.id)?.focus({ preventScroll: true });
+  }
+
+  refreshView() {
+    this.drawMode(false);
+    this.stopConnecting();
+    this.paint();
+    this.controls();
+    this.fetchPreviews();
+    this.saved();
   }
 
   wrap() {
@@ -989,12 +1052,14 @@ class Studio {
     };
   }
   frame() {
-    return this.current
+    const visible =
+      this.current && foldedView(this.current.data, this.folded).board;
+    return visible
       ? fit(
-          this.current.data,
+          visible,
           this.surface.clientWidth,
           this.surface.clientHeight,
-          labelPositions(this.current.data),
+          labelPositions(visible),
         )
       : { x: 0, y: 0, zoom: 1 };
   }
@@ -1030,7 +1095,9 @@ class Studio {
   }
 
   paint() {
-    const board = this.current?.data;
+    const source = this.current?.data;
+    this.view = source && foldedView(source, this.folded);
+    const board = this.view?.board;
     element("empty-board").hidden = Boolean(board?.items.length);
     element("empty-board").textContent = board
       ? "Draw, add text or place material from the reader."
@@ -1050,6 +1117,10 @@ class Studio {
           this.selection.delete(id);
         }
       }
+    }
+    if (this.view?.hidden.size) {
+      element("board-count").textContent +=
+        " · " + this.view.hidden.size + " hidden";
     }
     this.render(board);
     this.inspect();
@@ -1102,6 +1173,19 @@ class Studio {
 
   /** @param {HTMLButtonElement} card @param {Item} item */
   content(card, item) {
+    if (item.kind === "section") {
+      const folded = this.folded.has(item.id);
+      card.setAttribute("aria-expanded", String(!folded));
+      if (folded) {
+        const count = this.view?.counts.get(item.id) ?? 0;
+        const name = document.createElement("span");
+        name.textContent = item.text ?? "Section";
+        const badge = document.createElement("small");
+        badge.textContent = count + " hidden";
+        card.replaceChildren(name, badge);
+        return;
+      }
+    }
     if (item.shape || item.points) {
       renderInk(card, item);
       return;
@@ -1131,7 +1215,15 @@ class Studio {
     label.className = "edge";
     label.dataset.key = edge.id;
     label.textContent = edge.label || "Connection";
-    label.setAttribute("aria-description", describeEnds(a, b));
+    if (this.view?.redirected.has(edge.id)) {
+      label.classList.add("redirected");
+      label.setAttribute(
+        "aria-description",
+        "Endpoint inside a collapsed section. Show endpoints to edit.",
+      );
+    } else {
+      label.setAttribute("aria-description", describeEnds(a, b));
+    }
     positionLine(a, b, line, label);
     this.world.append(line, label);
     this.nodes.set(edge.id, label);
@@ -1140,7 +1232,8 @@ class Studio {
   // Keep the focused DOM node and the previews mounted throughout a drag.
   /** @param {Board} board @param {Set<string>} moved */
   reposition(board, moved) {
-    const items = new Map(board.items.map((i) => [i.id, i]));
+    const visible = foldedView(board, this.folded).board;
+    const items = new Map(visible.items.map((i) => [i.id, i]));
     for (const id of moved) {
       const card = this.node(id);
       const item = items.get(id);
@@ -1149,7 +1242,7 @@ class Studio {
         card.style.top = item.y + "px";
       }
     }
-    for (const edge of board.edges) {
+    for (const edge of visible.edges) {
       if (!moved.has(edge.from) && !moved.has(edge.to)) {
         continue;
       }
@@ -1166,7 +1259,11 @@ class Studio {
   /** @param {Item|undefined} item */
   placeGrip(item) {
     const grip = element("grip");
-    grip.hidden = !item;
+    const folded = item?.kind === "section" && this.folded.has(item.id);
+    grip.hidden = !item || folded;
+    if (item && folded) {
+      item = compact(item);
+    }
     const port = element("port");
     port.hidden = !item;
     if (item) {
@@ -1206,14 +1303,25 @@ class Studio {
     element("layers").hidden = !this.current?.data.items.some(
       (it) => it.kind !== "section" && this.selection.has(it.id),
     );
-    element("local-actions").hidden = !i && !edge && !many;
-    element("geometry").hidden = !i;
+    this.sectionActions(i, many, Boolean(edge));
     button("wrap").hidden = Boolean(edge);
     button("new-start").hidden =
       button("new-end").hidden =
       button("reverse").hidden =
         !edge;
     button("edit-label").hidden = many || Boolean(i && !i.text);
+  }
+
+  /** @param {Item|undefined} item @param {boolean} many @param {boolean} edge */
+  sectionActions(item, many, edge) {
+    const redirected = this.view?.redirected.has(this.selected) ?? false;
+    button("reveal-ends").hidden = !redirected;
+    element("local-actions").hidden = redirected || (!item && !edge && !many);
+    const folded = item?.kind === "section" && this.folded.has(item.id);
+    const toggle = button("fold-section");
+    toggle.hidden = item?.kind !== "section";
+    toggle.textContent = folded ? "Expand" : "Collapse";
+    element("geometry").hidden = !item || folded;
   }
 
   /** @param {Item|undefined} i @param {import("./board.js").Edge|undefined} edge @param {boolean} many */
@@ -1259,6 +1367,9 @@ class Studio {
     if (i.points) {
       return "Freehand stroke · " + i.points.length + " points";
     }
+    if (i.kind === "section" && this.folded.has(i.id)) {
+      return "Only this view is collapsed. Moving the section moves all hidden members. Removing the section keeps them.";
+    }
     return i.kind === "section"
       ? "Moving a section moves its members. Removing it keeps them."
       : (i.text ?? "Removing this placement keeps the project record.");
@@ -1274,7 +1385,12 @@ class Studio {
     menu.replaceChildren(new Option("No section", ""));
     const members = descendants(board, i.id);
     for (const frame of board.items) {
-      if (frame.kind === "section" && !members.has(frame.id)) {
+      if (
+        frame.kind === "section" &&
+        !members.has(frame.id) &&
+        !this.view?.hidden.has(frame.id) &&
+        !this.folded.has(frame.id)
+      ) {
         menu.add(new Option(frame.text, frame.id));
       }
     }
@@ -1309,7 +1425,7 @@ class Studio {
     this.reads = new AbortController();
     const { signal } = this.reads;
     const queue =
-      this.current?.data.items.filter(
+      this.view?.board.items.filter(
         (i) => (i.noteId || i.locator) && !this.previews.has(i.id),
       ) ?? [];
     const worker = async () => {
@@ -1634,8 +1750,9 @@ class Studio {
     }
   }
 
-  /** @param {Board} board @param {Point} a @param {Point} b */
-  finishBox(board, a, b) {
+  /** @param {Board} source @param {Point} a @param {Point} b */
+  finishBox(source, a, b) {
+    const board = this.view?.board ?? source;
     if (this.drawing) {
       this.drawMode(false);
       this.saved();
@@ -1666,6 +1783,10 @@ class Studio {
     this.saved();
   }
 
+  selectAll() {
+    this.selection = new Set(this.view?.board.items.map((i) => i.id));
+  }
+
   /** @param {KeyboardEvent} event */
   shortcut(event) {
     if (!this.current || this.connecting) {
@@ -1674,7 +1795,7 @@ class Studio {
     if (event.ctrlKey || event.metaKey) {
       if (event.key.toLowerCase() === "a") {
         event.preventDefault();
-        this.selection = new Set(this.current.data.items.map((i) => i.id));
+        this.selectAll();
         this.decorate();
         this.inspect();
         return true;

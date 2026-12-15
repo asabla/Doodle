@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  foldedView,
   drawFrame,
   wrapFrame,
   insertFrame,
@@ -138,4 +139,50 @@ test("drawing never steals a child and grouping preserves all nested parents", (
     board.items.map((i) => i.parent),
     [undefined, "new", "outer", "inner", undefined],
   );
+});
+
+test("collapsed sections project external lines to the outermost boundary without editing them", () => {
+  const board = {
+    title: "Comparison",
+    items: [
+      { id: "ink", parent: "inner", kind: "stroke" },
+      {
+        id: "inner",
+        kind: "section",
+        parent: "outer",
+        width: 240,
+        height: 150,
+      },
+      { id: "outer", kind: "section", width: 600, height: 400 },
+      { id: "note", kind: "note" },
+    ],
+    edges: [
+      { id: "internal", from: "inner", to: "ink" },
+      { id: "leave", from: "ink", to: "note" },
+      { id: "enter", from: "note", to: "inner" },
+      { id: "direct", from: "outer", to: "note" },
+    ],
+  };
+  const original = structuredClone(board);
+  const folded = new Set(["inner", "outer"]);
+  const view = foldedView(board, folded);
+  assert.deepEqual(
+    view.board.items.map((i) => i.id),
+    ["outer", "note"],
+  );
+  assert.deepEqual(
+    view.board.edges.map((e) => [e.from, e.to]),
+    [
+      ["outer", "note"],
+      ["note", "outer"],
+      ["outer", "note"],
+    ],
+  );
+  assert.deepEqual([...view.redirected], ["leave", "enter"]);
+  assert.equal(view.counts.get("outer"), 2);
+  folded.delete("outer");
+  const nested = foldedView(board, folded);
+  assert.equal(nested.board.edges[0].from, "inner");
+  assert.equal(nested.hidden.get("ink"), "inner");
+  assert.deepEqual(board, original);
 });
