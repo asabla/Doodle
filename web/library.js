@@ -40,6 +40,80 @@ function array(value, limit) {
   return value;
 }
 
+/** @param {unknown} value */
+function identifier(value) {
+  const id = string(value);
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/.test(id)) {
+    throw new Error("Invalid ID");
+  }
+  return id;
+}
+
+/** @param {unknown} value @param {string} projectId @returns {Locator} */
+function savedLocator(value, projectId) {
+  const row = object(value);
+  const locator = {
+    version: 1,
+    projectId: identifier(row.projectId),
+    id: identifier(row.id),
+    versionId: identifier(row.versionId),
+    sha256: string(row.sha256),
+    startByte: number(row.startByte),
+    endByte: number(row.endByte),
+  };
+  if (
+    row.version !== 1 ||
+    locator.projectId !== projectId ||
+    !/^[a-f0-9]{64}$/.test(locator.sha256) ||
+    locator.startByte >= locator.endByte
+  ) {
+    throw new Error("Invalid selection");
+  }
+  return locator;
+}
+
+/** @param {Blob} file @param {string} project */
+export async function readComparison(file, project) {
+  if (file.size > 8192) {
+    throw new Error("Comparison too large");
+  }
+  const bytes = await file.arrayBuffer();
+  const raw = new TextDecoder("utf-8", { fatal: true }).decode(bytes).trim();
+  const view = object(JSON.parse(raw));
+  const pair = {
+    comparison: 1,
+    pinned: savedLocator(view.pinned, project),
+    current: savedLocator(view.current, project),
+  };
+  // Only accept the exact export format. JSON.parse alone hides duplicate keys.
+  if (JSON.stringify(pair) !== raw) {
+    throw new Error("Invalid comparison");
+  }
+  return pair;
+}
+
+/** @param {Locator|undefined} pinned @param {Locator|undefined} current */
+function downloadComparison(pinned, current) {
+  if (!pinned || !current) {
+    return;
+  }
+  const file = new Blob(
+    [
+      JSON.stringify({
+        comparison: 1,
+        pinned,
+        current,
+      }),
+    ],
+    { type: "application/json" },
+  );
+  const link = document.createElement("a");
+  link.download = "doodle-comparison.json";
+  link.href = URL.createObjectURL(file);
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
 /** @param {unknown} value @param {string} projectId @returns {Hit} */
 function parseHit(value, projectId) {
   const item = object(value);
@@ -216,6 +290,7 @@ export function enableLibrary(token, project, session) {
 }
 
 class Library {
+  /** @type {AbortController|undefined} */ opening;
   /** @type {AbortController|undefined} */ pending;
   /** @type {Awaited<ReturnType<typeof verify>>|undefined} */ source;
   cursors = [""];
@@ -242,6 +317,7 @@ class Library {
       throw new Error("Missing form");
     }
     form.reset();
+    this.bindComparison(form);
     element("explore").hidden = false;
     this.reset();
     element("explore").addEventListener(
@@ -256,6 +332,7 @@ class Library {
     element("back").addEventListener(
       "click",
       () => {
+        this.cancelRestore();
         switchView(false);
         this.showComparison(false);
         element("list").focus();
@@ -297,6 +374,7 @@ class Library {
       () => {
         const source = this.source;
         if (source) {
+          this.cancelRestore();
           this.picker.open(source.text, this.start, this.end, (start, end) => {
             if (this.source === source) {
               this.present(source, start, end);
@@ -358,18 +436,110 @@ class Library {
     });
   }
 
+  /** @param {HTMLFormElement} form */
+  bindComparison(form) {
+    const field = input("comparison-file");
+    const options = { signal: this.session.signal };
+    button("save-comparison").addEventListener(
+      "click",
+      () => downloadComparison(this.pinned.locator, this.selection),
+      options,
+    );
+    button("open-comparison").addEventListener(
+      "click",
+      () => field.click(),
+      options,
+    );
+    field.addEventListener(
+      "change",
+      () => {
+        const file = field.files?.[0];
+        field.value = "";
+        if (file) {
+          this.restore(file, form).catch(() => {
+            element("comparison-status").textContent =
+              "Cannot open comparison. Check the file, project and both originals.";
+          });
+        }
+      },
+      options,
+    );
+  }
+
+  cancelRestore() {
+    this.opening?.abort();
+    element("comparison-status").textContent = "";
+  }
+
+  /** @param {Locator} locator @param {AbortSignal} signal */
+  async resolve(locator, signal) {
+    const data = await this.request("passage", locator, signal);
+    const { before, quote, after, info, origin } = await verifyPassage(
+      data,
+      locator,
+    );
+    return {
+      locator,
+      positions: [before.length],
+      phrase: quote,
+      text: before + quote + after,
+      info,
+      origin,
+    };
+  }
+
+  /** @param {File} file @param {HTMLFormElement} form */
+  async restore(file, form) {
+    this.cancelRestore();
+    this.opening = new AbortController();
+    const { signal } = this.opening;
+    const status = element("comparison-status");
+    status.textContent = "Checking both originals…";
+    try {
+      const pair = await readComparison(file, this.project);
+      signal.throwIfAborted();
+      const [left, right] = await Promise.all([
+        this.resolve(pair.pinned, signal),
+        this.resolve(pair.current, signal),
+      ]);
+      signal.throwIfAborted();
+      this.reset();
+      form.reset();
+      this.pinned.set(left.locator, left.origin);
+      this.source = right;
+      this.showComparison(true);
+      this.show(0);
+      const start = left.positions[0] ?? 0;
+      renderOriginal(
+        element("pinned-original"),
+        left,
+        start,
+        start + left.phrase.length,
+      );
+      element("summary").textContent =
+        "Saved comparison opened. Search to change the right passage.";
+      element("original").focus();
+    } catch (error) {
+      if (!signal.aborted) {
+        throw error;
+      }
+    }
+  }
+
   /** @param {boolean} searching */
   showComparison(searching) {
-    const visible = searching && Boolean(this.pinned.reference);
+    const visible = searching && Boolean(this.pinned.locator);
+    button("save-comparison").hidden = !visible || !this.selection;
     element("comparison").hidden = !visible;
     button("pin-original").hidden = visible;
     element("fixed").hidden = visible || !this.session.hasPinnedNote();
   }
 
   pin() {
-    if (!this.selection || !this.source || this.pinned.reference) {
+    if (!this.selection || !this.source || this.pinned.locator) {
       return;
     }
+    this.cancelRestore();
     this.pinned.set(this.selection, this.source.origin);
     this.showComparison(true);
     renderOriginal(
@@ -383,6 +553,7 @@ class Library {
   }
 
   release() {
+    this.cancelRestore();
     this.pinned.clear();
     element("pinned-original").replaceChildren();
     this.showComparison(false);
@@ -409,6 +580,8 @@ class Library {
 
   /** @param {string} message */
   clear(message) {
+    this.cancelRestore();
+    button("save-comparison").hidden = true;
     this.picker.close();
     this.source = undefined;
     this.selection = undefined;
@@ -606,6 +779,8 @@ class Library {
 
   /** @param {Awaited<ReturnType<typeof verify>>} source @param {number} start @param {number} end */
   present(source, start, end) {
+    this.cancelRestore();
+    button("save-comparison").hidden = !this.pinned.locator;
     this.start = start;
     this.end = end;
     const position = this.position;
@@ -664,7 +839,10 @@ function reveal(article) {
 }
 
 class Citation {
-  reference = "";
+  /** @type {Locator|undefined} */ locator;
+  get reference() {
+    return this.locator ? JSON.stringify(this.locator) : "";
+  }
   /** @param {string} prefix */
   constructor(prefix) {
     this.field = input(prefix + "reference");
@@ -674,7 +852,7 @@ class Citation {
   }
 
   clear() {
-    this.reference = "";
+    this.locator = undefined;
     this.field.hidden = true;
     this.field.value = "";
     this.message.textContent = "";
@@ -691,7 +869,7 @@ class Citation {
     const version = document.createElement("span");
     version.textContent = "Version " + locator.versionId;
     this.identity.replaceChildren(name, version);
-    this.reference = JSON.stringify(locator);
+    this.locator = locator;
     this.bytes.textContent =
       "Bytes " + locator.startByte + "–" + (locator.endByte - 1);
   }

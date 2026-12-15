@@ -564,6 +564,15 @@ dialog form {
 #readers #inspection {
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
+#comparison-status:empty {
+  display: none;
+}
+#comparison-status {
+  width: 100%;
+  color: var(--focus);
+  font-size: 13px;
+}
+#search-panel .bar,
 #comparison .bar,
 #inspection .bar {
   flex-wrap: wrap;

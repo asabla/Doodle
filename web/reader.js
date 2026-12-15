@@ -569,6 +569,8 @@ function populate(dialog, query) {
     ["phrase", "Focus exact phrase"],
     ["copy", "Copy reference"],
     ["adjust-passage", "Select passage"],
+    ["open-comparison", "Open comparison"],
+    ["save-comparison", "Save comparison"],
     ["pin-original", "Pin passage"],
     ["unpin-original", "Unpin passage"],
     ["copy-pinned", "Copy pinned reference"],

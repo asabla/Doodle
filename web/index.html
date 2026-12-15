@@ -115,7 +115,12 @@
         <button type="button" id="more" hidden>Load more notes</button>
       </aside>
       <aside id="search-panel" aria-label="Project search" hidden>
-        <div class="bar"><h1>Project search</h1></div>
+        <div class="bar">
+          <h1>Project search</h1>
+          <button type="button" id="open-comparison">Open comparison</button>
+          <input type="file" id="comparison-file" accept=".json" hidden />
+          <span id="comparison-status" role="status"></span>
+        </div>
         <form id="query" autocomplete="off">
           <div class="query-line">
             <input
@@ -197,6 +202,9 @@
           ></article>
           <div id="pinned-citation">
             <span id="pinned-bytes"></span>
+            <button type="button" id="save-comparison" hidden>
+              Save comparison
+            </button>
             <button type="button" id="return-pinned">
               Go to pinned passage
             </button>
