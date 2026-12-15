@@ -33,4 +33,4 @@ The tab keeps its bearer credential in memory. The command line uses only the ap
 
 The optional [records API](records-api.md) requires `--records`. Ordinary browser approvals remain limited to startup metadata.
 
-The server exposes no source bytes or file paths. It does not run imports yet. Run `make smoke` for two-process checks and `make test PKG=./internal/server` for access and expiry tests.
+The server exposes no source bytes or file paths. The optional [import route](imports.md) accepts bytes only from the private owner client with `--imports`. Run `make smoke` for two-process checks and `make test PKG=./internal/server` for access and expiry tests.

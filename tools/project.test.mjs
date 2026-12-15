@@ -247,3 +247,85 @@ test(
     await closed.stop();
   },
 );
+
+test(
+  "mixed folder receipts reconcile across restart and replay",
+  { timeout: 30000 },
+  async (t) => {
+    const opts = await workspace(t);
+    const binary = join(opts.cwd, "doodle");
+    await copyFile("bin/doodle", binary);
+    const { mkdir, symlink, writeFile } = await import("node:fs/promises");
+    const input = join(opts.cwd, "samples");
+    await mkdir(join(input, "sub"), { recursive: true });
+    await writeFile(join(input, "a.txt"), "log");
+    await writeFile(join(input, "sub", "b.txt"), "log");
+    await writeFile(join(input, ".hidden"), "excluded");
+    await symlink("missing", join(input, "broken"));
+    await symlink(binary, join(input, "outside"));
+    function run(args, status = 0, data = "") {
+      const child = spawnSync(binary, args, {
+        ...opts,
+        input: data,
+        encoding: "utf8",
+        timeout: 5000,
+      });
+      assert.equal(child.status, status, child.stderr);
+      return JSON.parse(child.stdout);
+    }
+    const preview = run(["preview", input]);
+    assert.deepEqual(
+      [preview.ready, preview.skipped, preview.failed],
+      [2, 3, 0],
+    );
+    assert.equal(preview.entries.filter((e) => e.duplicateOf).length, 1);
+    const first = await start(
+      t,
+      binary,
+      opts,
+      "--create",
+      "Imports",
+      "--imports",
+      "--headless",
+    );
+    const project = run(["status", first.owner]).id;
+    const add = (owner, key) => ["add", owner, project, key, input];
+    const report = run(add(first.owner, "k1"));
+    assert.equal(report.entries.length, 5);
+    assert.deepEqual(
+      [report.accepted, report.skipped, report.failed],
+      [2, 3, 0],
+    );
+    const accepted = report.entries.filter((e) => e.receipt);
+    assert.notEqual(
+      accepted[0].receipt.acquisitionId,
+      accepted[1].receipt.acquisitionId,
+    );
+    assert.equal(accepted[1].receipt.duplicate, true);
+    await first.stop();
+    const second = await start(t, binary, opts, "--imports", "--headless");
+    assert.deepEqual(run(add(second.owner, "k1")), report);
+    assert.notEqual(
+      run(add(second.owner, "k2")).entries.find((e) => e.receipt).receipt
+        .sourceId,
+      accepted[0].receipt.sourceId,
+    );
+    await writeFile(join(input, "a.txt"), "changed");
+    const failure = run(add(second.owner, "k1"), 2);
+    assert.equal(failure.failed, 1);
+    assert.equal(
+      failure.entries.find((e) => e.status === "failed").reason,
+      "keyReuse",
+    );
+    assert.equal(
+      run(["add", second.owner, project, "piped", "-"], 0, "pasted").entries[0]
+        .receipt.method,
+      "stdin",
+    );
+    assert.equal(
+      run(["add", second.owner, "wrong", "no", "-"], 2, "private").failed,
+      1,
+    );
+    await second.stop();
+  },
+);

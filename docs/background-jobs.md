@@ -14,6 +14,6 @@ A worker must observe context cancellation. The queue waits for a callback to ex
 
 Set concurrent slots, maximum attempt duration, input and chunk buffer limits, and total output bytes per job class. The buffer limit applies separately to the input and to each output chunk plus checkpoint. The output limit counts payload bytes, excluding SQLite overhead. These limits cover queue operations. They cannot constrain arbitrary allocations or stop an uncooperative program. External workers still require isolation under [#21](https://github.com/asabla/Doodle/issues/21). Keep them disabled here.
 
-Only the queue's own result has atomic publication. Importers must commit their acquisition receipt and job outcome together before exposing external side effects. Keep this integration under [#17](https://github.com/asabla/Doodle/issues/17) and [#22](https://github.com/asabla/Doodle/issues/22).
+[Synchronous imports](imports.md) commit the acquisition receipt and job outcome together. Other workers must integrate any external side effects separately. Keep this integration under [#17](https://github.com/asabla/Doodle/issues/17) and [#22](https://github.com/asabla/Doodle/issues/22).
 
 Run `go test -race -count=1 ./internal/adapters/storage`. The process tests exit after the first checkpoint or after publication before acknowledgement. Two new workers race to resume. The result must have one completion and no duplicated prefix.

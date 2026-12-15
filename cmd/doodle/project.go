@@ -15,8 +15,8 @@ import (
 )
 
 type launch struct {
-	path, title                   string
-	restricted, headless, records bool
+	path, title                            string
+	restricted, headless, records, imports bool
 }
 
 func (l launch) open(ctx context.Context) (server.Project, io.Closer, error) {
@@ -57,7 +57,13 @@ func (l launch) open(ctx context.Context) (server.Project, io.Closer, error) {
 		records = p
 	}
 
+	var imports server.Importer
+	if l.imports {
+		imports = p
+	}
+
 	return server.Project{
+		Imports: imports, InputLimit: int64(cfg.InputMiB) << 20,
 		Records: records,
 		ID:      info.ID, Title: info.Title, Revision: info.Revision, Format: info.Format,
 		Offline: cfg.Offline, Restricted: cfg.Restricted, Workers: cfg.Workers, Headless: l.headless,
