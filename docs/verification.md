@@ -18,6 +18,12 @@ The three jobs run in parallel on pull requests, merge groups and pushes to main
 
 Run `make check-ci` to test the triggers, job commands and result handling. Add each new mandatory check to a shared Make target and its regression test in the same change. Keep [online release checks and publishing credentials](../SECURITY.md) separate from pull requests.
 
+## Verify an isolated installation
+
+Run `make installed-browser` with Chromium and the browser test dependencies available to the test runner. The test copies only the unsigned executable into each temporary workspace. The child processes use empty search paths and separate homes. The browser allows requests only to the loopback origin printed by the corresponding server. It uses a fresh context for each visit and the real approval flow. The test checks keyboard refresh, exclusive ownership, clean exit and project identity after restart.
+
+To check the failure path, use a disposable checkout. Remove `status.js` from the embed directive in `web/bundle.go` and run `make installed-browser`. The failure must identify `/status.js`. Discard the temporary checkout.
+
 ## Protect main
 
 On 2026-12-14 GitHub reported that main was unprotected, required status checks were off and the repository ruleset list was empty. The integration received HTTP 403 for the branch protection endpoint and could not change the settings. A failed workflow alone does not block a merge here.

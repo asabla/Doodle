@@ -150,9 +150,12 @@ bench:
 verify-go: override PKG := ./...
 verify-go: check-go race
 verify-web: check-web
-verify-integration: integrity check-ci contracts corpus boundaries smoke library-browser
+verify-integration: integrity check-ci contracts corpus boundaries smoke library-browser installed-browser
 
-.PHONY: library-browser
+.PHONY: installed-browser library-browser
+installed-browser: build
+	node --test tools/installed.test.mjs
+
 library-browser: build
 	node --test --test-concurrency=1 tools/library.test.mjs tools/canvas.test.mjs
 
