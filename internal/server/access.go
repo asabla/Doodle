@@ -10,6 +10,7 @@ import (
 
 // Project is the startup snapshot. Never include a path or a settings file here.
 type Project struct {
+	Canvases   Canvases `json:"-"`
 	Search     Searcher `json:"-"`
 	Imports    Importer `json:"-"`
 	InputLimit int64    `json:"-"`
@@ -30,6 +31,7 @@ const (
 	metadataOnly permission = iota
 	readRecords
 	readLibrary
+	editCanvas
 )
 
 type grant struct {
@@ -59,7 +61,13 @@ func (a *access) request(w http.ResponseWriter, r *http.Request) {
 
 	a.mu.Lock()
 	a.code = code
-	a.pending = grant{token: token, until: a.now().Add(time.Minute)}
+
+	scope := metadataOnly
+	if r.URL.Path == canvasSession {
+		scope = editCanvas
+	}
+
+	a.pending = grant{scope: scope, token: token, until: a.now().Add(time.Minute)}
 	a.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]string{"code": code, "token": token})
@@ -72,6 +80,10 @@ func (a *access) authorize(code string, scope permission) bool {
 	defer a.mu.Unlock()
 
 	if code == "" || code != a.code || !a.now().Before(a.pending.until) {
+		return false
+	}
+
+	if (scope == editCanvas) != (a.pending.scope == editCanvas) {
 		return false
 	}
 

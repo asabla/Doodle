@@ -15,8 +15,8 @@ import (
 )
 
 type launch struct {
-	path, title                                    string
-	restricted, headless, records, imports, search bool
+	path, title                                              string
+	restricted, headless, records, imports, search, canvases bool
 }
 
 func (l launch) open(ctx context.Context) (server.Project, io.Closer, error) {
@@ -67,9 +67,15 @@ func (l launch) open(ctx context.Context) (server.Project, io.Closer, error) {
 		index = p.Index()
 	}
 
+	var boards server.Canvases
+	if l.canvases {
+		boards = p
+	}
+
 	return server.Project{
-		Search:  index,
-		Imports: imports, InputLimit: int64(cfg.InputMiB) << 20,
+		Canvases: boards,
+		Search:   index,
+		Imports:  imports, InputLimit: int64(cfg.InputMiB) << 20,
 		Records: records,
 		ID:      info.ID, Title: info.Title, Revision: info.Revision, Format: info.Format,
 		Offline: cfg.Offline, Restricted: cfg.Restricted, Workers: cfg.Workers, Headless: l.headless,
@@ -81,7 +87,7 @@ func owner(args []string, out io.Writer) error {
 	switch {
 	case args[0] == "status" && len(args) == 2:
 		method = http.MethodGet
-	case (args[0] == "approve" || args[0] == "approve-records" || args[0] == "approve-library") && len(args) == 3 && args[2] != "":
+	case (args[0] == "approve" || args[0] == "approve-records" || args[0] == "approve-library" || args[0] == "approve-canvas") && len(args) == 3 && args[2] != "":
 		path += "/" + url.PathEscape(args[2])
 	case args[0] == "revoke" && len(args) == 2:
 	default:

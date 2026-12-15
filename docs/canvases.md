@@ -16,3 +16,25 @@ Use revision zero to read the latest document. A positive revision reads that sp
 - A directed connector refers to two distinct placements. Its optional label is at most 256 bytes. Missing endpoints fail the entire edit. Remove incident lines in the same edit that removes a placement. A line has no effect on project relationships.
 
 Run `make race PKG=./internal/adapters/storage`. The tests cover an interrupted insert, duplicate and concurrent edits, reopening, an intervening note edit, damaged data and the format 6 backup. Restoring an older metadata backup rolls back all project metadata. Keep source bytes with a separate backup.
+
+## Use a harness
+
+Start `doodle serve --project DIR --canvases`. Add `--headless` for CLI access only. Use the private owner file path from the second line of output. Send one UTF-8 JSON object to `doodle canvas OWNER_FILE` on standard input or POST it to `/api/v1/canvas` over the owner connection.
+
+Replace PROJECT with the ID from `doodle status OWNER_FILE`. Send each line separately.
+
+```jsonl
+{"version":1,"projectId":"PROJECT","operation":"save","id":"ship","expectedRevision":0,"key":"ship-1","document":{"title":"Ship time","items":[{"kind":"text","id":"clock","text":"Check the clock","x":-200,"y":50,"width":200,"height":120}],"edges":[]}}
+{"version":1,"projectId":"PROJECT","operation":"list","after":""}
+{"version":1,"projectId":"PROJECT","operation":"load","id":"ship","revision":0}
+```
+
+A save replaces the document in one revision. Include title, items and edges every time. Each item requires id, kind, x, y, width and height. Include text for text or section, noteId for note, or locator for passage. Parent is optional and uses the field parent. Each edge has id, from and to with an optional label. Unknown, duplicate and null fields fail. The request limit is 2 MiB. The stored document limit is 1 MiB.
+
+A list returns up to 100 summaries with id, title and revision. Continue after the last ID until a page contains fewer than 100 summaries. Load and save return kind canvas, the ID, revision and complete document. For a protocol error the CLI prints a JSON error and exits 2. A conflict includes currentRevision. Reload and reconcile before saving with a new key. Use the original key on an uncertain retry. A connection or permission failure exits 1.
+
+## Approve a canvas editor
+
+A browser also requires `--records --search`. Use a new code from a same-origin POST to `/api/canvas-session`. Run `doodle approve-canvas OWNER_FILE CODE` only for an editor you trust. The code is exclusive to this command. Ordinary codes cannot be used to approve an editor. The grant includes library and record reads plus creation, reading and replacement of **all boards in this project**. It excludes note mutations, imports and index rebuilds. Browser calls use the same JSON endpoint with the approved tab's bearer header. A new approval or revocation invalidates the old tab.
+
+Run `make smoke` to compare a CLI document with an approved browser edit, retry the same request, reject a stale revision and reopen headless. Run `make race PKG=./internal/server` to check revocation during request upload.

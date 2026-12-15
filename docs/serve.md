@@ -44,3 +44,5 @@ This command requires both flags and a browser session. The two narrower approva
 A client uses same-origin JSON POST requests with the approved tab's bearer header. The search endpoint is `/api/v1/search`. Include projectId, phrase, kind (empty for all), history, limit, cursor (initially empty) and rebuild (false). The [locator and passage reply](search.md#reopen-a-passage) also apply to `/api/v1/passage`. Treat a 409 response as a changed result set. Discard pagination and search again. A missing original returns 404. Treat 403 as a refused request. A revocation during a lookup prevents the server from returning the result. It cannot recall data already sent.
 
 Run `make smoke` to compare the three approvals on one project. Run `make race PKG=./internal/server` to exercise revocation while reading.
+
+See [canvas access](canvases.md#approve-a-canvas-editor) for the separate editor approval. Read-only grants cannot edit boards.
