@@ -138,3 +138,145 @@ test(
     assert.deepEqual(errors, []);
   },
 );
+
+test(
+  "compare two originals without losing a selection or the pinned note",
+  { timeout: 45000 },
+  async (t) => {
+    const { browser, owner, url, command } = await browserProject(t, []);
+    const projectId = JSON.parse(command(["status", owner])).id;
+    command(
+      ["note", owner, projectId, "note"],
+      "Field question\nWhich log records the time?",
+    );
+    const add = (key, text) =>
+      JSON.parse(command(["add", owner, projectId, key, "-"], text)).entries[0]
+        .receipt;
+    const prefix = "08:10 Clock check\n" + "Bridge watch\n".repeat(75);
+    const a = add(
+      "ship",
+      prefix + "08:41 Clock check\nThe bridge log uses local time.",
+    );
+    const b = add(
+      "station",
+      "08:39 Clock check\nStation report\n" + "Receiver online\n".repeat(68),
+    );
+    const page = await browser.newPage({
+      viewport: { width: 1440, height: 840 },
+    });
+    page.setDefaultTimeout(5000);
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, "clipboard", { value: undefined }),
+    );
+    const click = (name) =>
+      page.getByRole("button", { name, exact: true }).click();
+    await page.goto(url);
+    await click("Request library access");
+    await page.getByText(/approve-library OWNER_FILE/).waitFor();
+    const code = (await page.locator("#message").innerText()).match(
+      /OWNER_FILE (\w+)/,
+    )[1];
+    command(["approve-library", owner, code]);
+    await click("Check approval");
+    await click("Pin for comparison");
+    await click("Search project");
+    const phrase = page.getByLabel("Exact phrase");
+    const search = async (query, result) => {
+      await phrase.fill(query);
+      await phrase.press("Enter");
+      await page.locator("#hits button").filter({ hasText: result }).click();
+      await page.locator("#original mark").waitFor();
+    };
+    await search("Clock check", "2 matches");
+    await click("Next occurrence");
+    await click("Select passage");
+    await page.getByLabel("Original text", { exact: true }).press("Shift+Home");
+    await click("Use selection");
+    const selected = await page.locator("#original mark").textContent();
+    assert.equal(selected, "08:41 ");
+    await page.locator("#pin-original").press("Enter");
+    const left = page.locator("#pinned-original");
+    const right = page.locator("#original");
+    assert.ok(await phrase.evaluate((node) => node === document.activeElement));
+    assert.ok(await page.locator("#fixed").isHidden());
+    await search("Station report", "Station report");
+    assert.equal(await left.locator("mark").textContent(), selected);
+    assert.equal(await right.locator("mark").textContent(), "Station report");
+    assert.ok(
+      (await left.locator("small").textContent()).includes(a.versionId),
+    );
+    assert.ok(
+      (await right.locator("small").textContent()).includes(b.versionId),
+    );
+    const rect = await left.boundingBox();
+    assert.ok(
+      rect.width > 400 && rect.x + rect.width <= (await right.boundingBox()).x,
+    );
+    for (const [pane, receipt] of [
+      ["pinned", a],
+      ["current", b],
+    ]) {
+      const identity = page.locator("#" + pane + "-identity");
+      assert.ok(await identity.isVisible());
+      assert.equal(await identity.locator("bdi").textContent(), "stdin");
+      assert.equal(
+        await identity.locator("span").textContent(),
+        "Version " + receipt.versionId,
+      );
+    }
+    assert.equal(rect.y, (await right.boundingBox()).y);
+    const scroll = (node) => node.scrollTop;
+    assert.ok((await left.evaluate(scroll)) > 0);
+    await left.evaluate((node) => {
+      node.scrollTop = 0;
+    });
+    await right.evaluate((node) => {
+      node.scrollTop = 100;
+    });
+    assert.equal(await left.evaluate(scroll), 0);
+    await click("Go to pinned passage");
+    assert.ok((await left.evaluate(scroll)) > 0);
+    assert.equal(await right.evaluate(scroll), 100);
+    await click("Copy pinned reference");
+    await click("Copy reference");
+    const resolveField = async (id) =>
+      JSON.parse(
+        command(["passage", owner], await page.locator(id).inputValue()),
+      );
+    const pinned = await resolveField("#pinned-reference");
+    assert.equal(pinned.locator.startByte, Buffer.byteLength(prefix));
+    assert.equal(pinned.quote, selected);
+    assert.equal((await resolveField("#reference")).quote, "Station report");
+    await click("Back to notes");
+    await page.locator("#fixed").getByText("Field question").waitFor();
+    assert.ok(await left.isHidden());
+    await click("Search project");
+    assert.equal(await left.locator("mark").textContent(), selected);
+    await page.setViewportSize({ width: 640, height: 520 });
+    await page.emulateMedia({ colorScheme: "dark" });
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    assert.ok((await left.boundingBox()).height >= 160);
+    assert.ok((await right.boundingBox()).height >= 160);
+    await click("Unpin passage");
+    assert.equal(await left.textContent(), "");
+    assert.equal(await page.locator("#pinned-identity").textContent(), "");
+    assert.equal(await page.locator("#pinned-reference").inputValue(), "");
+    assert.ok(await page.locator("#fixed").isVisible());
+    await click("Pin passage");
+    command(["revoke", owner]);
+    await phrase.press("Enter");
+    await page.getByText(/access ended/i).waitFor();
+    assert.equal(await left.textContent(), "");
+    assert.equal(await right.textContent(), "");
+    assert.equal(await page.locator("#current-identity").textContent(), "");
+    assert.equal(await page.locator("#pinned-identity").textContent(), "");
+    assert.equal(await page.locator("#reference").inputValue(), "");
+    assert.deepEqual(errors, []);
+  },
+);
