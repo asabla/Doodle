@@ -119,3 +119,9 @@ Select a note or passage and choose **Open beside**. The reading pane stays open
 Opening a note reads its current revision. The pane shows that revision until you open it again. A passage opens the saved source version with the original byte range highlighted. The reader checks the version, SHA-256 digest and UTF-8 byte offsets before displaying the text. An unavailable or changed original shows an error. It never substitutes a matching phrase from another location.
 
 Switching or reloading boards, removing the open placement or leaving the editor clears the pane. Reading does not change board history.
+
+## Place a comparison
+
+With canvas access, pin a passage and select a different passage in the search reader. The second selection can be another occurrence in the same version. **Place comparison** opens the canvas editor. Choose a canvas, then **Place both here**. Give the section a title or a question. Cancel leaves the canvas unchanged.
+
+One save places the pinned passage on the left and the current passage on the right. The section and both references use three placements. If there is no space nearby, pan to an empty area. Undo removes all three together. The title belongs to the canvas. No shared question or relationship is created. Select either passage and use **Open beside** to inspect its original.

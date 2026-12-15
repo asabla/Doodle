@@ -42,6 +42,8 @@ import {
 /** @typedef {import("./board.js").Point} Point */
 /** @typedef {import("./board.js").Locator} Locator */
 /** @typedef {{signal:AbortSignal,close:(reason:string)=>void,selected:()=>string|undefined}} Session */
+/** @typedef {ReturnType<typeof import("./library.js").enableLibrary>} Selections */
+/** @typedef {{left:Locator,right:Locator}} Comparison */
 /** @typedef {{id:string,revision:number,data:Board}} Snapshot */
 /** @typedef {{next:Snapshot,key:string,action:string}} Edit */
 /** @typedef {{heading:string,body:string}} Preview */
@@ -75,7 +77,7 @@ function uid() {
   return crypto.randomUUID();
 }
 
-/** @param {string} token @param {string} project @param {Session} session @param {()=>Locator|undefined} passage @param {boolean} links @param {boolean} manage */
+/** @param {string} token @param {string} project @param {Session} session @param {Selections} passage @param {boolean} links @param {boolean} manage */
 export function enableCanvas(token, project, session, passage, links, manage) {
   const studio = new Studio(token, project, session, links, manage);
   studio.bind(passage);
@@ -151,7 +153,7 @@ class Studio {
   /** @type {Map<string,HTMLButtonElement>} */ nodes = new Map();
   /** @type {Map<string,Preview>} */ previews = new Map();
   /** @type {Camera} */ camera = { x: 0, y: 0, zoom: 1 };
-  /** @type {Item|undefined} */ incoming;
+  /** @type {Item|Comparison|undefined} */ incoming;
   /** @type {{pointer:number,origin:Point,camera:Camera,data:Board,id:string,moved:boolean,mode:Gesture}|undefined} */ drag;
   /** @type {AbortController|undefined} */ reads;
   busy = false;
@@ -190,7 +192,7 @@ class Studio {
     this.session = session;
   }
 
-  /** @param {()=>Locator|undefined} passage */
+  /** @param {Selections} passage */
   bind(passage) {
     const options = { signal: this.session.signal };
     input("remember-view").addEventListener(
@@ -215,9 +217,19 @@ class Studio {
     button("place-passage").addEventListener(
       "click",
       () => {
-        const locator = passage();
+        const locator = passage().current;
         if (locator) {
           this.enter(this.card("passage", { locator }));
+        }
+      },
+      options,
+    );
+    button("place-comparison").addEventListener(
+      "click",
+      () => {
+        const { pinned, current } = passage();
+        if (pinned && current) {
+          this.enter({ left: pinned, right: current });
         }
       },
       options,
@@ -271,9 +283,14 @@ class Studio {
       },
       "new-board": () => this.create(),
       "drop-item": () => {
-        if (this.incoming) {
-          this.add(this.incoming);
+        const item = this.incoming;
+        if (item && "left" in item) {
+          ask("Comparison title or question", "Comparison", (title) =>
+            this.placeComparison(item, title),
+          );
+        } else if (item) {
           this.incoming = undefined;
+          this.add(item);
         }
       },
       "rename-board": () => this.rename(),
@@ -381,7 +398,13 @@ class Studio {
     ]) {
       element(id).replaceChildren();
     }
-    for (const id of ["boards", "place-note", "place-passage", "studio"]) {
+    for (const id of [
+      "boards",
+      "place-note",
+      "place-passage",
+      "place-comparison",
+      "studio",
+    ]) {
       element(id).hidden = true;
     }
     element("detail-title").textContent = "Canvas";
@@ -391,7 +414,7 @@ class Studio {
     }
   }
 
-  /** @param {Item} [item] */
+  /** @param {Item|Comparison} [item] */
   enter(item) {
     this.incoming = item;
     element("desk").hidden = true;
@@ -710,6 +733,9 @@ class Studio {
       if (this.session.signal.aborted) {
         return;
       }
+      if (action === "comparison" && next.data.items[0]) {
+        this.centerPlacement(next.data, next.data.items[0]);
+      }
       this.track(action);
       this.current = { ...next, revision: next.revision + 1 };
       this.pending = undefined;
@@ -828,6 +854,10 @@ class Studio {
   placementControl() {
     const place = button("drop-item");
     place.hidden = !this.incoming;
+    place.textContent =
+      this.incoming && "left" in this.incoming
+        ? "Place both here"
+        : "Place here";
     place.disabled = this.blocked() || !this.current;
   }
 
@@ -853,6 +883,42 @@ class Studio {
       (value) => this.add(this.card(kind, { text: value })),
       4096,
     );
+  }
+
+  /** @param {Comparison} pair @param {string} title */
+  placeComparison(pair, title) {
+    if (!this.current || this.blocked() || this.incoming !== pair) {
+      return;
+    }
+    const board = this.current.data;
+    if (board.items.length > 509) {
+      status(
+        "A comparison needs space for a section and two passages. Choose another canvas or remove items.",
+      );
+      return;
+    }
+    const frame = {
+      ...this.card("section", { text: title }),
+      width: 660,
+      height: 264,
+    };
+    const center = worldPoint(this.camera, this.center());
+    if (!placeNear(board, frame, center, true)) {
+      status("No free space nearby. Pan to an empty area and try again.");
+      return;
+    }
+    const items = [pair.left, pair.right].map((locator, index) => ({
+      ...this.card("passage", { locator }),
+      parent: frame.id,
+      x: frame.x + 24 + index * 320,
+      y: frame.y + 56,
+      width: 292,
+      height: 184,
+    }));
+    this.incoming = undefined;
+    this.selected = frame.id;
+    const data = { ...board, items: [frame, ...board.items, ...items] };
+    this.commit({ ...this.current, data }, "comparison");
   }
 
   /** @param {Item} item */
