@@ -1,53 +1,14 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
-import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { createInterface } from "node:readline";
 import test from "node:test";
-import { chromium } from "playwright-core";
-import { executablePath } from "./browser.mjs";
-import { workspace } from "./workspace.mjs";
+import { browserProject } from "./browser-project.mjs";
 
 async function setup(t, links = false) {
-  const opts = await workspace(t);
-  const binary = resolve("bin/doodle");
-  const cli = (args, input) =>
-    JSON.parse(
-      execFileSync(binary, args, {
-        ...opts,
-        input,
-        encoding: "utf8",
-        timeout: 5000,
-      }),
-    );
-  const server = spawn(
-    binary,
-    [
-      "serve",
-      "--project",
-      "case",
-      "--create",
-      "North Sound",
-      "--records",
-      "--search",
-      "--imports",
-      "--canvases",
-    ],
-    { ...opts, stdio: ["ignore", "pipe", "inherit"] },
-  );
-  const stopped = once(server, "exit");
-  t.after(async () => {
-    if (server.exitCode === null) {
-      server.kill("SIGINT");
-    }
-    await stopped;
-  });
-  const lines = createInterface({ input: server.stdout })[
-    Symbol.asyncIterator
-  ]();
-  const url = (await lines.next()).value;
-  const owner = (await lines.next()).value;
+  const { browser, owner, url, command } = await browserProject(t, [
+    "--canvases",
+  ]);
+  const cli = (args, input) => JSON.parse(command(args, input));
   const projectId = cli(["status", owner]).id;
   const log = resolve("testdata/north-sound/inputs/vessel-log.txt");
   cli(["add", owner, projectId, "original", log]);
@@ -58,9 +19,6 @@ async function setup(t, links = false) {
   const call = (body) =>
     cli(["canvas", owner], JSON.stringify({ version: 1, projectId, ...body }));
   const load = (id) => call({ operation: "load", id, revision: 0 });
-  assert.ok(executablePath);
-  const browser = await chromium.launch({ executablePath });
-  t.after(() => browser.close());
   const page = await browser.newPage({
     viewport: { width: 1440, height: 840 },
   });
@@ -82,7 +40,7 @@ async function setup(t, links = false) {
     const code = (await page.locator("#message").innerText()).match(
       /OWNER_FILE (\w+)/,
     )[1];
-    execFileSync(binary, [approval, owner, code], opts);
+    command([approval, owner, code]);
     await click("Check approval");
     await page.locator("#boards").waitFor();
   }

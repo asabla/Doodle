@@ -1,53 +1,14 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
-import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { createInterface } from "node:readline";
 import test from "node:test";
-import { chromium } from "playwright-core";
-import { executablePath } from "./browser.mjs";
-import { workspace } from "./workspace.mjs";
+import { browserProject } from "./browser-project.mjs";
 
 test(
   "the browser and CLI resolve the same repeated passage",
   { timeout: 45000 },
   async (t) => {
-    const opts = await workspace(t);
-    const binary = resolve("bin/doodle");
-    const cli = (args, input) =>
-      execFileSync(binary, args, {
-        ...opts,
-        input,
-        encoding: "utf8",
-        timeout: 5000,
-      });
-    const server = spawn(
-      binary,
-      [
-        "serve",
-        "--project",
-        "case",
-        "--create",
-        "North Sound",
-        "--records",
-        "--search",
-        "--imports",
-      ],
-      { ...opts, stdio: ["ignore", "pipe", "inherit"] },
-    );
-    const stopped = once(server, "exit");
-    t.after(async () => {
-      if (server.exitCode === null) {
-        server.kill("SIGINT");
-      }
-      await stopped;
-    });
-    const lines = createInterface({ input: server.stdout })[
-      Symbol.asyncIterator
-    ]();
-    const url = (await lines.next()).value;
-    const owner = (await lines.next()).value;
+    const { browser, owner, url, command: cli } = await browserProject(t, []);
     const id = JSON.parse(cli(["status", owner])).id;
     const log = resolve("testdata/north-sound/inputs/vessel-log.txt");
     const text = readFileSync(log, "utf8");
@@ -58,9 +19,6 @@ test(
       ["note", owner, id, "note"],
       "Station H07\nCompare the bridge log with the station clock.\n\nThe hydrophone recorded a peak at 08:42 UTC. Which time did the crew use?",
     );
-    assert.ok(executablePath);
-    const browser = await chromium.launch({ executablePath });
-    t.after(() => browser.close());
     const page = await browser.newPage({
       viewport: { width: 1360, height: 800 },
     });
