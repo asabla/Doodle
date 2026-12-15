@@ -37,6 +37,14 @@ func TestInvalidArguments(t *testing.T) {
 		{"serve", "--port", "NaN"},
 		{"serve", "--host", "0.0.0.0"},
 		{"serve", "extra"},
+		{"serve", "--headless"},
+		{"serve", "--project", ""},
+		{"serve", "--create", "new"},
+		{"serve", "--project", "path", "--create", ""},
+		{"approve", "file"},
+		{"revoke"},
+		{"status"},
+		{"licenses", "extra"},
 	}
 	for _, args := range cases {
 		if err := run(args, io.Discard); err == nil {

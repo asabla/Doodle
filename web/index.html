@@ -3,16 +3,25 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Doodle · Local development</title>
+    <title>Doodle · Local server</title>
     <link rel="stylesheet" href="/style.css" />
     <script type="module" src="/app.js"></script>
   </head>
   <body>
-    <header><strong>Doodle</strong> / Local development</header>
+    <header><strong>Doodle</strong> / Local server</header>
     <main>
       <h1>Local server</h1>
       <p role="status">Checking the connection…</p>
       <button type="button">Check again</button>
+      <section hidden id="access" aria-labelledby="heading">
+        <h2 id="heading">Private project</h2>
+        <p>
+          Request a code to view the project title and revision in this tab.
+        </p>
+        <button type="button" id="request">Request code</button>
+        <p id="message" aria-live="polite"></p>
+        <button type="button" hidden id="inspect">Check approval</button>
+      </section>
     </main>
   </body>
 </html>

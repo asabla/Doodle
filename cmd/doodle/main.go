@@ -2,17 +2,22 @@ package main
 
 import (
 	"context"
+	_ "embed"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
 	"os/signal"
+	"syscall"
 
 	"github.com/asabla/Doodle/internal/server"
 )
 
-const usage = "usage: doodle version | doodle serve [--port 0] | doodle config show|reset|revoke"
+const usage = "usage: doodle version | licenses | serve [--port 0] [--project DIR [--create TITLE] [--restricted] [--headless]] | status OWNER_FILE | approve OWNER_FILE CODE | revoke OWNER_FILE | config show|reset|revoke"
+
+//go:embed NOTICES.txt
+var notices string
 
 var version = "dev"
 
@@ -40,6 +45,16 @@ func run(args []string, out io.Writer) error {
 		_, err := fmt.Fprintln(out, "doodle", version)
 
 		return err
+	case "licenses":
+		if len(args) != 1 {
+			return errors.New(usage)
+		}
+
+		_, err := io.WriteString(out, notices)
+
+		return err
+	case "status", "approve", "revoke":
+		return owner(args, out)
 	case "config":
 		return config(args[1:], out)
 	case "serve":
@@ -52,6 +67,12 @@ func run(args []string, out io.Writer) error {
 func serve(args []string, out io.Writer) error {
 	flags := flag.NewFlagSet("serve", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
+
+	var project launch
+	flags.Func("project", "Open a project directory for writing", required(&project.path))
+	flags.Func("create", "Create a new project with this title", required(&project.title))
+	flags.BoolVar(&project.restricted, "restricted", false, "Ignore project overrides and force offline mode")
+	flags.BoolVar(&project.headless, "headless", false, "Allow project access only over the private CLI socket")
 	port := flags.Int("port", 0, "Loopback port. Zero selects an available port.")
 
 	if err := flags.Parse(args); err != nil {
@@ -66,11 +87,30 @@ func serve(args []string, out io.Writer) error {
 	}
 
 	if flags.NArg() != 0 || *port < 0 || *port > 65535 {
-		return errors.New("expected doodle serve [--port 0..65535]")
+		return errors.New(usage)
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	return server.Start(ctx, *port, version, out)
+	var open server.Open
+	if project.path != "" {
+		open = func() (server.Project, io.Closer, error) { return project.open(ctx) }
+	} else if project != (launch{}) {
+		return errors.New(usage)
+	}
+
+	return server.Start(ctx, *port, version, out, open)
+}
+
+func required(value *string) func(string) error {
+	return func(arg string) error {
+		if arg == "" {
+			return errors.New("expected a nonempty value")
+		}
+
+		*value = arg
+
+		return nil
+	}
 }

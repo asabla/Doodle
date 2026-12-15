@@ -1,6 +1,6 @@
 # Local project privacy
 
-This is the design for [#6](https://github.com/asabla/Doodle/issues/6). The current server serves a connection page and a version string. Apply these requirements before it accepts project data.
+This is the design for [#6](https://github.com/asabla/Doodle/issues/6). The [current server](serve.md) supports project metadata only. Apply these requirements to each additional operation.
 
 A reporter must be able to open a confidential interview, search it and cite an excerpt without sending any content to another program or the network. A project copied from another machine starts without permissions. An ordinary search must work with every optional integration disabled.
 

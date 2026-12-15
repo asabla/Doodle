@@ -10,7 +10,7 @@ import (
 const local = "127.0.0.1:8123"
 
 func TestPublicRoutes(t *testing.T) {
-	app := handler(local, "test-build")
+	app := handler(local, "test-build", nil)
 	cases := []struct {
 		path, mediaType, content string
 	}{
@@ -39,7 +39,7 @@ func TestPublicRoutes(t *testing.T) {
 }
 
 func TestRejectedRequests(t *testing.T) {
-	app := handler(local, "dev")
+	app := handler(local, "dev", nil)
 	cases := []struct {
 		method, host, path, origin string
 		want                       int
@@ -54,8 +54,12 @@ func TestRejectedRequests(t *testing.T) {
 
 	for _, tc := range cases {
 		res := httptest.NewRecorder()
+
 		req := httptest.NewRequest(tc.method, "http://"+tc.host+tc.path, nil)
-		req.Header.Set("Origin", tc.origin)
+		if tc.origin != "" {
+			req.Header.Set("Origin", tc.origin)
+		}
+
 		app.ServeHTTP(res, req)
 
 		if res.Code != tc.want {

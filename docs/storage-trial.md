@@ -1,6 +1,6 @@
 # Storage decision for the first local project
 
-Use SQLite for transactional metadata and ordinary immutable files for source bytes. Keep analytical engines optional. The [storage adapter](project-storage.md) implements this decision. The bootstrap command still builds independently of the driver.
+Use SQLite for transactional metadata and ordinary immutable files for source bytes. Keep analytical engines optional. The [storage adapter](project-storage.md) implements this decision. The [project server](serve.md) now links the driver. The measurements below describe the original trial.
 
 ## Restore trial
 
