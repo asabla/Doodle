@@ -129,6 +129,12 @@ func handler(host, version string, session *access) http.Handler {
 
 	if session != nil && !session.project.Headless {
 		mux.HandleFunc("POST /api/session", session.request)
+
+		if session.project.canvasBrowser() {
+			mux.HandleFunc("POST "+canvasSession, session.request)
+			mux.HandleFunc("POST "+canvasPath, session.browserCanvas)
+		}
+
 		mux.HandleFunc("GET /api/project", session.inspect)
 
 		if session.project.Records != nil {

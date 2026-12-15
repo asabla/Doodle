@@ -14,7 +14,7 @@ import (
 	"github.com/asabla/Doodle/internal/server"
 )
 
-const usage = "usage: doodle version | licenses | serve [--port 0] [--project DIR [--create TITLE] [--restricted] [--headless] [--records] [--imports] [--search]] | status OWNER_FILE | approve OWNER_FILE CODE | approve-records OWNER_FILE CODE | approve-library OWNER_FILE CODE | revoke OWNER_FILE | config show|reset|revoke\n" + recordUsage + "\n" + importUsage + "\n" + searchUsage + "\n" + passageUsage
+const usage = "usage: doodle version | licenses | serve [--port 0] [--project DIR [--create TITLE] [--restricted] [--headless] [--records] [--imports] [--search] [--canvases]] | status OWNER_FILE | approve OWNER_FILE CODE | approve-records OWNER_FILE CODE | approve-library OWNER_FILE CODE | approve-canvas OWNER_FILE CODE | revoke OWNER_FILE | config show|reset|revoke\n" + recordUsage + "\n" + importUsage + "\n" + searchUsage + "\n" + passageUsage + "\n" + canvasUsage
 
 //go:embed NOTICES.txt
 var notices string
@@ -42,23 +42,9 @@ func run(args []string, out io.Writer) error {
 	case "help", "-h", "--help":
 		_, err := fmt.Fprintln(out, usage)
 		return err
-	case "version", "--version":
-		if len(args) != 1 {
-			return errors.New(usage)
-		}
-
-		_, err := fmt.Fprintln(out, "doodle", version)
-
-		return err
-	case "licenses":
-		if len(args) != 1 {
-			return errors.New(usage)
-		}
-
-		_, err := io.WriteString(out, notices)
-
-		return err
-	case "status", "approve", "approve-records", "approve-library", "revoke":
+	case "version", "--version", "licenses":
+		return printBuildInfo(args, out)
+	case "status", "approve", "approve-records", "approve-library", "approve-canvas", "revoke":
 		return owner(args, out)
 	case "init":
 		return initProject(args, out)
@@ -66,6 +52,8 @@ func run(args []string, out io.Writer) error {
 		return recordCommand(args, os.Stdin, out)
 	case "preview", "add":
 		return ingest(args, os.Stdin, out)
+	case "canvas":
+		return canvas(args, os.Stdin, out)
 	case "passage":
 		return passage(args, os.Stdin, out)
 	case "search":
@@ -91,6 +79,7 @@ func serve(args []string, out io.Writer) error {
 	flags.BoolVar(&project.records, "records", false, "Enable owner note mutations and project change reads")
 	flags.BoolVar(&project.imports, "imports", false, "Accept file uploads from the owner CLI")
 	flags.BoolVar(&project.search, "search", false, "Enable owner search and passage reads. Browser library access also requires --records and approve-library")
+	flags.BoolVar(&project.canvases, "canvases", false, "Enable canvas operations. Browser editing requires --search --records and approve-canvas")
 	port := flags.Int("port", 0, "Loopback port. Zero selects an available port.")
 
 	if err := flags.Parse(args); err != nil {
@@ -131,4 +120,19 @@ func required(value *string) func(string) error {
 
 		return nil
 	}
+}
+
+func printBuildInfo(args []string, out io.Writer) error {
+	if len(args) != 1 {
+		return errors.New(usage)
+	}
+
+	if args[0] == "licenses" {
+		_, err := io.WriteString(out, notices)
+		return err
+	}
+
+	_, err := fmt.Fprintln(out, "doodle", version)
+
+	return err
 }

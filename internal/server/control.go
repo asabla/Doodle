@@ -105,6 +105,10 @@ func (c *control) handler(a *access) http.Handler {
 		}
 	}
 
+	if a.project.canvasBrowser() {
+		mux.HandleFunc("POST /approve-canvas/{code}", a.approval(editCanvas))
+	}
+
 	mux.HandleFunc("POST /revoke", func(w http.ResponseWriter, _ *http.Request) {
 		a.revoke()
 
@@ -200,6 +204,8 @@ func ownerRequest(ctx context.Context, file, method, path string, body io.Reader
 // under the owner lock would let a slow client block revocation.
 func (c *control) operation(a *access, w http.ResponseWriter, r *http.Request) bool {
 	switch {
+	case r.URL.Path == canvasPath && a.project.Canvases != nil:
+		c.ownerCanvas(a, w, r)
 	case r.URL.Path == passagePath && a.project.Search != nil:
 		a.passage(w, r, func() bool { return c.granted(a, r) })
 	case r.URL.Path == searchPath && a.project.Search != nil:

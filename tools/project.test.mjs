@@ -583,3 +583,151 @@ test(
     await notesOnly.stop();
   },
 );
+
+test(
+  "canvas grants and owner edits share one revision sequence",
+  { timeout: 20000 },
+  async (t) => {
+    const opts = await workspace(t);
+    const binary = join(opts.cwd, "doodle");
+    await copyFile("bin/doodle", binary);
+    const service = await start(
+      t,
+      binary,
+      opts,
+      "--create",
+      "Log",
+      "--canvases",
+      "--records",
+      "--search",
+    );
+    const { owner, url } = service;
+    const cli = (args, input, status = 0) => {
+      const child = spawnSync(binary, args, {
+        ...opts,
+        input,
+        encoding: "utf8",
+        timeout: 5000,
+      });
+      assert.equal(child.status, status, child.stderr);
+      if (child.stdout) return JSON.parse(child.stdout);
+    };
+    const projectId = cli(["status", owner]).id;
+    const frame = {
+      id: "ship",
+      kind: "section",
+      x: -245,
+      y: 0,
+      width: 400,
+      height: 310,
+      text: "Ship",
+    };
+    const base = { version: 1, projectId, id: "timeline" };
+    const create = {
+      ...base,
+      operation: "save",
+      key: "open",
+      expectedRevision: 0,
+      document: { title: "Timeline", items: [frame], edges: [] },
+    };
+    const load = { ...base, operation: "load", revision: 0 };
+    const request = (body, status = 0) =>
+      cli(["canvas", owner], JSON.stringify(body), status);
+    const first = request(create);
+    assert.equal(first.revision, 1);
+    for (const invalid of [
+      { ...create, projectId: "outside" },
+      {
+        ...create,
+        document: { ...create.document, items: [{ ...frame, y: undefined }] },
+      },
+      {
+        ...create,
+        document: { ...create.document, items: [{ ...frame, X: 90 }] },
+      },
+      {
+        ...create,
+        document: {
+          ...create.document,
+          edges: [{ id: "edge", from: "ship", to: "missing" }],
+        },
+      },
+    ]) {
+      assert.equal(request(invalid, 2).code, "invalidRequest");
+    }
+    assert.equal(
+      cli(
+        ["canvas", owner],
+        JSON.stringify(create).replace('"x":', '"x":10,"x":'),
+        2,
+      ).code,
+      "invalidRequest",
+    );
+    const post = async (path, token, body, status = 200) => {
+      const response = await fetch(new URL(path, url), {
+        method: "POST",
+        headers: {
+          Origin: url.origin,
+          Authorization: "Bearer " + token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+        signal: t.signal,
+      });
+      assert.equal(response.status, status);
+      if (status === 200) return response.json();
+    };
+    const ordinary = await post("/api/session", "", null);
+    cli(["approve-canvas", owner, ordinary.code], "", 1);
+    cli(["approve-library", owner, ordinary.code]);
+    await post("/api/v1/canvas", ordinary.token, load, 403);
+    const { token, code } = await post("/api/canvas-session", "", null);
+    cli(["approve-library", owner, code], "", 1);
+    cli(["approve-canvas", owner, code]);
+    assert.deepEqual(await post("/api/v1/canvas", token, load), first);
+    const move = {
+      ...create,
+      expectedRevision: 1,
+      key: "move",
+      document: { ...create.document, items: [{ ...frame, x: 275 }] },
+    };
+    const changed = await post("/api/v1/canvas", token, move);
+    assert.equal(changed.revision, 2);
+    assert.deepEqual(request(move), changed);
+    assert.deepEqual(request(load), changed);
+    assert.deepEqual(request({ ...load, revision: 1 }), first);
+    const conflict = request({ ...move, key: "stale" }, 2);
+    assert.equal(conflict.code, "conflict");
+    assert.equal(conflict.currentRevision, 2);
+    assert.equal(
+      request({ ...move, document: create.document }, 2).code,
+      "keyReuse",
+    );
+    assert.equal(
+      (
+        await post("/api/v1", token, {
+          version: 1,
+          projectId,
+          operation: "createNote",
+          key: "note",
+          text: "draft",
+        })
+      ).kind,
+      "error",
+    );
+    cli(["revoke", owner]);
+    await post("/api/v1/canvas", token, move, 403);
+    await service.stop();
+    const second = await start(t, binary, opts, "--canvases", "--headless");
+    assert.deepEqual(
+      cli(["canvas", second.owner], JSON.stringify(load)),
+      changed,
+    );
+    const missing = await fetch(new URL("/api/canvas-session", second.url), {
+      method: "POST",
+      headers: { Origin: second.url.origin },
+    });
+    assert.equal(missing.status, 404);
+    await second.stop();
+  },
+);

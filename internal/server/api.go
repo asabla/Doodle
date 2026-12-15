@@ -17,13 +17,17 @@ func Call(ctx context.Context, file string, data []byte) (*http.Response, error)
 }
 
 func readMessage(w http.ResponseWriter, r *http.Request) []byte {
+	return readJSON(w, r, RequestLimit)
+}
+
+func readJSON(w http.ResponseWriter, r *http.Request, limit int64) []byte {
 	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || media != "application/json" {
 		w.WriteHeader(http.StatusUnsupportedMediaType)
 		return nil
 	}
 
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, RequestLimit))
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
 	if err != nil {
 		w.WriteHeader(http.StatusRequestEntityTooLarge)
 		return nil
