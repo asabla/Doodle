@@ -176,6 +176,36 @@
             aria-label="Selected text"
           ></article>
         </section>
+        <section id="comparison" aria-label="Pinned original" hidden>
+          <div class="bar">
+            <strong>Pinned passage</strong>
+            <button type="button" id="unpin-original">Unpin passage</button>
+            <span id="pinned-identity" class="source-identity"></span>
+          </div>
+          <article
+            id="pinned-original"
+            tabindex="0"
+            aria-label="Pinned source text"
+          ></article>
+          <div id="pinned-citation">
+            <span id="pinned-bytes"></span>
+            <button type="button" id="return-pinned">
+              Go to pinned passage
+            </button>
+            <button type="button" id="copy-pinned">
+              Copy pinned reference
+            </button>
+            <input
+              id="pinned-reference"
+              type="text"
+              autocomplete="off"
+              readonly
+              hidden
+              aria-label="Pinned reference JSON"
+            />
+            <span id="pinned-copied" aria-live="polite"></span>
+          </div>
+        </section>
         <section id="inspection" aria-label="Search reader" hidden>
           <div class="bar">
             <strong id="material" aria-live="polite">Preview</strong>
@@ -192,6 +222,7 @@
                 Next
               </button>
             </div>
+            <span id="current-identity" class="source-identity"></span>
           </div>
           <article
             id="original"
@@ -200,6 +231,7 @@
           ></article>
           <div id="citation" hidden>
             <span id="bytes"></span>
+            <button type="button" id="pin-original">Pin passage</button>
             <button type="button" id="adjust-passage">Select passage</button>
             <button type="button" id="match" hidden>Reset to match</button>
             <button type="button" id="place-passage" hidden>

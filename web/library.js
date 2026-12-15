@@ -2,7 +2,7 @@ import { PassagePicker } from "./passage-picker.js";
 import { element, input } from "./reader.js";
 
 /** @typedef {{projectId:string,version:number,id:string,versionId:string,sha256:string,startByte:number,endByte:number}} Locator */
-/** @typedef {{signal:AbortSignal,close:(reason:string)=>void}} Session */
+/** @typedef {{signal:AbortSignal,hasPinnedNote:()=>boolean,close:(reason:string)=>void}} Session */
 /** @typedef {{id:string,label:string,excerpt:string,locator:Locator|null,count:number}} Hit */
 
 const encoder = new TextEncoder();
@@ -222,7 +222,8 @@ class Library {
   index = 0;
   position = 0;
   /** @type {Locator|undefined} */ selection;
-  reference = "";
+  citation = new Citation("");
+  pinned = new Citation("pinned-");
   picker = new PassagePicker();
   start = 0;
   end = 0;
@@ -247,6 +248,7 @@ class Library {
       "click",
       () => {
         switchView(true);
+        this.showComparison(true);
         input("phrase").focus();
       },
       options,
@@ -255,6 +257,7 @@ class Library {
       "click",
       () => {
         switchView(false);
+        this.showComparison(false);
         element("list").focus();
       },
       options,
@@ -311,9 +314,41 @@ class Library {
       },
       options,
     );
-    button("copy").addEventListener("click", () => this.copy(), options);
+    button("copy").addEventListener(
+      "click",
+      () => this.citation.copy(),
+      options,
+    );
+    button("copy-pinned").addEventListener(
+      "click",
+      () => this.pinned.copy(),
+      options,
+    );
+    button("pin-original").addEventListener("click", () => this.pin(), options);
+    button("unpin-original").addEventListener(
+      "click",
+      () => {
+        this.release();
+        if (this.selection) {
+          button("pin-original").focus();
+        } else {
+          input("phrase").focus();
+        }
+      },
+      options,
+    );
+    button("return-pinned").addEventListener(
+      "click",
+      () => {
+        const article = element("pinned-original");
+        article.focus();
+        reveal(article);
+      },
+      options,
+    );
     signal.addEventListener("abort", () => {
       this.token = "";
+      this.release();
       this.reset();
       form.reset();
       switchView(false);
@@ -321,6 +356,36 @@ class Library {
       element("original").replaceChildren();
       element("summary").textContent = "";
     });
+  }
+
+  /** @param {boolean} searching */
+  showComparison(searching) {
+    const visible = searching && Boolean(this.pinned.reference);
+    element("comparison").hidden = !visible;
+    button("pin-original").hidden = visible;
+    element("fixed").hidden = visible || !this.session.hasPinnedNote();
+  }
+
+  pin() {
+    if (!this.selection || !this.source || this.pinned.reference) {
+      return;
+    }
+    this.pinned.set(this.selection, this.source.origin);
+    this.showComparison(true);
+    renderOriginal(
+      element("pinned-original"),
+      this.source,
+      this.start,
+      this.end,
+    );
+    input("phrase").focus();
+    input("phrase").select();
+  }
+
+  release() {
+    this.pinned.clear();
+    element("pinned-original").replaceChildren();
+    this.showComparison(false);
   }
 
   reset() {
@@ -347,16 +412,12 @@ class Library {
     this.picker.close();
     this.source = undefined;
     this.selection = undefined;
-    this.reference = "";
+    this.citation.clear();
     element("material").textContent = "Preview";
     element("original").textContent = message;
     element("original").scrollTop = 0;
     element("citation").hidden = element("occurrences").hidden = true;
-    for (const id of ["bytes", "position", "copied"]) {
-      element(id).textContent = "";
-    }
-    input("reference").value = "";
-    input("reference").hidden = true;
+    element("position").textContent = "";
   }
 
   /** @param {string} route @param {object} body @param {AbortSignal} signal @returns {Promise<unknown>} */
@@ -553,11 +614,7 @@ class Library {
     const startByte = encoder.encode(before).length;
     const endByte = startByte + encoder.encode(quote).length;
     this.selection = { ...source.locator, startByte, endByte };
-    this.reference = JSON.stringify(this.selection);
-    input("reference").hidden = true;
-    input("reference").value = "";
-    element("copied").textContent = "";
-    element("bytes").textContent = "Bytes " + startByte + "–" + (endByte - 1);
+    this.citation.set(this.selection, source.origin);
     element("position").textContent =
       position + 1 + " of " + source.positions.length;
     const custom =
@@ -572,23 +629,71 @@ class Library {
     if (active instanceof HTMLButtonElement && active.disabled) {
       button(position === 0 ? "later" : "earlier").focus();
     }
-    const article = element("original");
-    const heading = document.createElement("h2");
-    heading.textContent = source.origin;
-    const metadata = document.createElement("small");
-    metadata.textContent =
-      source.info + "\nVersion " + source.locator.versionId;
-    const passage = document.createElement("p");
-    const mark = document.createElement("mark");
-    mark.textContent = quote;
-    passage.append(before, mark, source.text.slice(end));
-    article.replaceChildren(metadata, heading, passage);
-    article.scrollTop = 0;
-    const scroll =
-      mark.getBoundingClientRect().top - article.getBoundingClientRect().top;
-    if (scroll > article.clientHeight - 42) {
-      article.scrollTop = scroll - article.clientHeight / 3;
-    }
+    renderOriginal(element("original"), source, start, end);
+  }
+}
+
+/** @param {HTMLElement} article @param {Awaited<ReturnType<typeof verify>>} source @param {number} start @param {number} end */
+function renderOriginal(article, source, start, end) {
+  const before = source.text.slice(0, start);
+  const quote = source.text.slice(start, end);
+  const heading = document.createElement("h2");
+  heading.textContent = source.origin;
+  const metadata = document.createElement("small");
+  metadata.textContent = source.info + "\nVersion " + source.locator.versionId;
+  const passage = document.createElement("p");
+  const mark = document.createElement("mark");
+  mark.textContent = quote;
+  passage.append(before, mark, source.text.slice(end));
+  article.replaceChildren(metadata, heading, passage);
+  reveal(article);
+}
+
+/** @param {HTMLElement} article */
+function reveal(article) {
+  const mark = article.querySelector("mark");
+  if (!mark) {
+    return;
+  }
+  article.scrollTop = 0;
+  const scroll =
+    mark.getBoundingClientRect().top - article.getBoundingClientRect().top;
+  if (scroll > article.clientHeight - 42) {
+    article.scrollTop = scroll - article.clientHeight / 3;
+  }
+}
+
+class Citation {
+  reference = "";
+  /** @param {string} prefix */
+  constructor(prefix) {
+    this.field = input(prefix + "reference");
+    this.message = element(prefix + "copied");
+    this.bytes = element(prefix + "bytes");
+    this.identity = element((prefix || "current-") + "identity");
+  }
+
+  clear() {
+    this.reference = "";
+    this.field.hidden = true;
+    this.field.value = "";
+    this.message.textContent = "";
+    this.bytes.textContent = "";
+    this.identity.replaceChildren();
+  }
+
+  /** @param {Locator} locator @param {string} origin */
+  set(locator, origin) {
+    this.clear();
+    const name = document.createElement("bdi");
+    name.textContent = origin;
+    name.title = origin;
+    const version = document.createElement("span");
+    version.textContent = "Version " + locator.versionId;
+    this.identity.replaceChildren(name, version);
+    this.reference = JSON.stringify(locator);
+    this.bytes.textContent =
+      "Bytes " + locator.startByte + "–" + (locator.endByte - 1);
   }
 
   copy() {
@@ -600,11 +705,11 @@ class Library {
       if (reference !== this.reference) {
         return;
       }
-      const field = input("reference");
+      const field = this.field;
       field.hidden = false;
       field.value = reference;
       field.select();
-      element("copied").textContent = "Copy the selected JSON.";
+      this.message.textContent = "Copy the selected JSON.";
     };
     if (!navigator.clipboard) {
       showReference();
@@ -614,7 +719,7 @@ class Library {
       .writeText(reference)
       .then(() => {
         if (reference === this.reference) {
-          element("copied").textContent = "Copied";
+          this.message.textContent = "Copied";
         }
       })
       .catch(showReference);

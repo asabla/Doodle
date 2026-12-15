@@ -49,6 +49,7 @@ export function openReader(token, project, onClose) {
   input("filter").focus();
   return {
     selected: () => reader.active?.id,
+    hasPinnedNote: () => Boolean(reader.pinned),
     signal: reader.events.signal,
     close: reader.close.bind(reader),
   };
@@ -201,7 +202,8 @@ class Reader {
         if (this.pinned) {
           const id = this.pinned.id;
           this.pinned = this.notes.find((n) => n.id === id);
-          element("fixed").hidden = !this.pinned;
+          element("fixed").hidden =
+            !this.pinned || !element("comparison").hidden;
           renderNote("fixed", this.pinned);
         }
         this.applyFilter();
@@ -566,6 +568,11 @@ function populate(dialog, query) {
     ["back", "Back to notes"],
     ["phrase", "Focus exact phrase"],
     ["copy", "Copy reference"],
+    ["adjust-passage", "Select passage"],
+    ["pin-original", "Pin passage"],
+    ["unpin-original", "Unpin passage"],
+    ["copy-pinned", "Copy pinned reference"],
+    ["return-pinned", "Go to pinned passage"],
     ["filter", "Filter loaded notes"],
     ["list", "Focus note list"],
     ["pin", "Pin for comparison"],

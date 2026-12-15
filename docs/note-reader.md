@@ -44,3 +44,11 @@ Run `make library-browser` with the same Chrome or Chromium installation as `mak
 Open a verified original and choose an occurrence. Choose **Select passage**. The read-only text starts with that occurrence selected. Drag over the text or use Shift with the arrow keys to select any complete passage, including line breaks. **Use selection** updates the highlight and byte range. **Cancel** or Escape keeps the prior selection.
 
 **Copy reference** and **Place passage** use the highlighted range in the original version. **Reset to match** returns to the current search occurrence. Moving to a different match also resets the range. The selection does not modify the source. Its byte offsets preserve the original line endings, including CRLF.
+
+## Compare two original passages
+
+Open an original, choose the exact passage and select **Pin passage**. The search field takes focus. Search for another source or select another occurrence in the current original. On a wide screen, the pinned text stays on the left. Each pane scrolls independently and shows its own version, capture details and byte range.
+
+Use **Go to pinned passage** to return to its highlight. **Copy pinned reference** copies the left selection. **Copy reference** copies the current one. If the browser blocks copying, use the JSON field in that pane. The same actions are available from **Commands**.
+
+**Back to notes** restores any pinned note. Return to search to resume the comparison. **Unpin passage** clears the pinned source. A comparison lasts for the current reader session. Closing the reader or losing access clears both panes.

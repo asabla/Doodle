@@ -294,12 +294,15 @@ article:focus-visible {
   min-width: 0;
   min-height: 0;
 }
+#comparison,
 #fixed {
   border-right: 1px solid var(--line);
 }
+#comparison .bar,
 #fixed .bar {
   background: var(--tint);
 }
+#comparison strong,
 #fixed strong {
   color: var(--accent);
 }
@@ -377,6 +380,7 @@ dialog form {
   #readers {
     flex-direction: column;
   }
+  #comparison,
   #fixed {
     border-right: 0;
     border-bottom: 1px solid var(--line);
@@ -443,6 +447,7 @@ dialog form {
 }
 .query-line,
 #occurrences,
+#pinned-citation,
 #citation {
   display: flex;
   align-items: center;
@@ -458,6 +463,7 @@ dialog form {
 }
 #phrase,
 #kind,
+#pinned-reference,
 #reference {
   color: var(--ink);
   background: var(--paper);
@@ -538,6 +544,7 @@ dialog form {
   white-space: pre-wrap;
 }
 #pages,
+#pinned-citation,
 #citation {
   border-top: 1px solid var(--line);
   font-size: 12px;
@@ -553,9 +560,11 @@ dialog form {
 #occurrences button:disabled {
   cursor: default;
 }
+#readers #comparison,
 #readers #inspection {
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
+#comparison .bar,
 #inspection .bar {
   flex-wrap: wrap;
   padding: 7px 12px;
@@ -563,18 +572,22 @@ dialog form {
 #occurrences {
   flex-wrap: wrap;
 }
+#pinned-original small,
 #original small {
   white-space: pre-wrap;
 }
 #hits mark,
+#pinned-original mark,
 #original mark {
   background: light-dark(#ffdf93, #ffcf70);
   color: #322300;
   outline: 1px solid #bc8225;
 }
+#pinned-citation,
 #citation {
   background: var(--soft);
 }
+#pinned-bytes,
 #bytes {
   margin-right: auto;
   font-family: monospace;
@@ -594,7 +607,10 @@ dialog form {
   #desk:has(#search-panel:not([hidden])) {
     grid-template-rows: 360px minmax(400px, 1fr) auto;
   }
-  #desk:has(#search-panel:not([hidden])):has(#fixed:not([hidden])) {
+  #desk:has(#search-panel:not([hidden])):has(
+      #fixed:not([hidden]),
+      #comparison:not([hidden])
+    ) {
     grid-template-rows: 360px minmax(800px, 1fr) auto;
   }
 }
@@ -608,6 +624,7 @@ dialog form {
 #occurrences button:focus-visible {
   outline-offset: 1px;
 }
+#pinned-citation,
 #citation {
   min-height: 54px;
 }
@@ -638,4 +655,45 @@ dialog form {
 #pick-apply {
   color: var(--paper);
   background: var(--accent);
+}
+#desk:has(#comparison:not([hidden])) article {
+  padding: clamp(16px, 2vw, 32px);
+}
+#pinned-citation button,
+#citation button {
+  padding: 6px 9px;
+  font-size: 13px;
+}
+.source-identity {
+  display: none;
+}
+#readers:has(#comparison:not([hidden])) .source-identity:not(:empty) {
+  display: flex;
+  flex: 0 0 100%;
+  min-width: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12px;
+}
+.source-identity bdi {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.source-identity span {
+  font:
+    12px/1.5 ui-monospace,
+    monospace;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+/* Keep both source headings aligned with the unpin control. */
+#readers:has(#comparison:not([hidden])) #material {
+  display: flex;
+  align-items: center;
+  min-height: calc(1.5em + 14px);
 }
