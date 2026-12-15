@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"sync"
+	"time"
 
 	"github.com/asabla/Doodle/internal/app/research"
 )
@@ -74,15 +75,25 @@ type questionRequest struct {
 	Text      string `json:"text"`
 	Expected  int64  `json:"expectedRevision"`
 	Reason    string `json:"reason"`
+	Through   int64  `json:"throughRevision"`
 	research.QuestionQuery
 }
 
 func (q questionRequest) valid(f fields) bool {
 	switch q.Operation {
+	case "history":
+		return f.exact("version", "operation", "projectId", "id", "throughRevision") && identifier.MatchString(q.ID) && q.Through >= 1 && q.Through <= maxRevision
 	case "list":
 		return f.exact("version", "operation", "projectId", "state", "filter", "order", "offset", "sequence") && q.Sequence <= maxRevision && q.Offset <= maxRevision && q.Valid()
 	case "read":
 		return f.exact("version", "operation", "projectId", "id") && identifier.MatchString(q.ID)
+	default:
+		return q.validMutation(f)
+	}
+}
+
+func (q questionRequest) validMutation(f fields) bool {
+	switch q.Operation {
 	case "create":
 		return f.exact("version", "operation", "projectId", "key", "text") && len(q.Text) <= 4096
 	case "edit":
@@ -112,6 +123,10 @@ func question(r research.Record) reply {
 
 func (a *access) runQuestion(ctx context.Context, q questionRequest, actor string) (reply, error) {
 	records := a.project.Records
+	if q.Operation == "history" {
+		return questionHistory(ctx, records, q)
+	}
+
 	if q.Operation == "list" {
 		page, err := records.Questions(ctx, q.Project, q.QuestionQuery)
 		if err != nil {
@@ -161,4 +176,21 @@ func (a *access) runQuestion(ctx context.Context, q questionRequest, actor strin
 
 func questionReply(r research.Record) reply {
 	return reply{"version": 1, "kind": "question", "projectId": r.Ref.Project, "question": question(r)}
+}
+
+func questionHistory(ctx context.Context, records Records, q questionRequest) (reply, error) {
+	changes, err := records.QuestionHistory(ctx, research.Ref{Project: q.Project, ID: q.ID}, q.Through)
+	if err != nil {
+		return nil, err
+	}
+
+	items := make([]reply, 0, len(changes))
+	for _, change := range changes {
+		items = append(items, reply{
+			"actor": change.Actor, "operation": change.Operation, "at": change.At.UTC().Format(time.RFC3339Nano),
+			"question": question(change.Record), "archived": change.Record.Archived,
+		})
+	}
+
+	return reply{"version": 1, "kind": "questionHistory", "projectId": q.Project, "items": items, "nextRevision": q.Through - int64(len(items))}, nil
 }
