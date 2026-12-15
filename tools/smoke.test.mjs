@@ -57,6 +57,7 @@ test(
       "places.js",
       "connections.js",
       "relationships.js",
+      "backlinks.js",
       "canvas.css",
       "reader.js",
       "library.js",

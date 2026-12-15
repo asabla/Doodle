@@ -34,8 +34,16 @@ async function setup(t, links = false) {
     if (includeLinks) {
       await page.locator("#links").check();
     }
+    if (includeLinks === "manage") {
+      await page.locator("#manage-links").check();
+    }
     await click("Request canvas access");
-    const approval = includeLinks ? "approve-links" : "approve-canvas";
+    const approval =
+      includeLinks === "manage"
+        ? "approve-manage-links"
+        : includeLinks
+          ? "approve-links"
+          : "approve-canvas";
     await page.getByText(approval + " OWNER_FILE").waitFor();
     const code = (await page.locator("#message").innerText()).match(
       /OWNER_FILE (\w+)/,
@@ -61,6 +69,8 @@ async function setup(t, links = false) {
     saved,
     errors,
     editNote,
+    addNote: (value) =>
+      cli(["note", owner, projectId, "another"], value).note.id,
     noteId,
   };
 }
@@ -312,6 +322,10 @@ test(
       .filter({ hasText: "mentions" })
       .waitFor();
     assert.deepEqual(backlinks(), links);
+    assert.equal(
+      await page.getByRole("button", { name: /Show archived|Archive/ }).count(),
+      0,
+    );
     assert.deepEqual(load(id).document.edges, []);
     assert.deepEqual(errors, []);
   },
@@ -956,3 +970,169 @@ test("only remember the centre and zoom of an opted-in canvas", async (t) => {
   assert.equal(load("from-cli").revision, 1);
   assert.deepEqual(errors, []);
 });
+
+test(
+  "archive and restore a reviewed backlink without editing the drawing",
+  { timeout: 45000 },
+  async (t) => {
+    const {
+      page,
+      click,
+      load,
+      saved,
+      call,
+      noteId: toId,
+      addNote,
+      errors,
+    } = await setup(t, "manage");
+    const fromId = addNote("Clock");
+    const note = (id, x, noteId) =>
+      card(id, x, 60, { kind: "note", text: undefined, noteId });
+    const id = "board";
+    const original = call({
+      operation: "save",
+      id,
+      key: "drawing",
+      expectedRevision: 0,
+      document: {
+        title: "Clocks",
+        items: [note("a", 0, fromId), note("b", 300, toId)],
+        edges: [{ id: "line", from: "a", to: "b" }],
+      },
+    });
+    const { relationship } = call({
+      operation: "promote",
+      key: "use",
+      id,
+      expectedRevision: 1,
+      edgeId: "line",
+      fromId,
+      toId,
+      predicate: "uses",
+    });
+    const links = (operation) => call({ operation, id: toId, after: "" }).items;
+    await click("Canvases");
+    await saved(1);
+    await page.locator(".note").filter({ hasText: "Station H07" }).click();
+    await click("Show backlinks");
+    await click("Archive");
+    const panel = page.locator("#relationships");
+    const preview = await panel.innerText();
+    for (const field of [fromId, toId, relationship.id, "uses", "Revision 1"]) {
+      assert.ok(preview.includes(field));
+    }
+    await panel.getByRole("button", { name: "Cancel" }).click();
+    assert.deepEqual(links("backlinks"), [relationship]);
+    await click("Archive");
+    const attempts = [];
+    await page.route(
+      "**/api/v1/canvas",
+      async (route) => {
+        attempts.push(route.request().postDataJSON());
+        if (attempts.length === 1) {
+          await route.fetch();
+          await route.abort();
+          return;
+        }
+        await route.continue();
+      },
+      { times: 2 },
+    );
+    await click("Confirm archive");
+    await click("Retry archive");
+    await panel.getByText(/Active backlinks · 0/).waitFor();
+    assert.deepEqual(attempts[0], attempts[1]);
+    assert.deepEqual(links("backlinks"), []);
+    assert.deepEqual(links("archivedBacklinks"), [
+      { ...relationship, archived: true, revision: 2 },
+    ]);
+    assert.deepEqual(load(id), original);
+    await click("Show archived");
+    await click("Restore");
+    await click("Confirm restore");
+    await panel.getByText(/Archived backlinks · 0/).waitFor();
+    assert.deepEqual(links("backlinks"), [{ ...relationship, revision: 3 }]);
+    await click("Show backlinks");
+    await click("Archive");
+    call({
+      operation: "archiveRelationship",
+      id: relationship.id,
+      fromId,
+      toId,
+      key: "other",
+      expectedRevision: 3,
+    });
+    await click("Confirm archive");
+    await panel.getByText(/This relationship changed/).waitFor();
+    await click("Refresh backlinks");
+    await panel.getByText(/Active backlinks · 0/).waitFor();
+    assert.deepEqual(load(id), original);
+    assert.deepEqual(errors, []);
+  },
+);
+
+test(
+  "a long backlink list keeps one page and separate archive cursors",
+  { timeout: 45000 },
+  async (t) => {
+    const { page, click, saved, noteId, call, errors } = await setup(
+      t,
+      "manage",
+    );
+    call({
+      operation: "save",
+      id: "clock",
+      key: "map",
+      expectedRevision: 0,
+      document: {
+        title: "Clock",
+        items: [card("a", 0, 60, { kind: "note", text: undefined, noteId })],
+        edges: [],
+      },
+    });
+    await click("Canvases");
+    await saved(1);
+    await page.locator(".note").click();
+    const requests = [];
+    await page.route("**/api/v1/canvas", async (route) => {
+      const { operation, id, after, version, projectId } = route
+        .request()
+        .postDataJSON();
+      const archived = operation === "archivedBacklinks";
+      requests.push([operation, after]);
+      const items = Array.from({ length: archived ? 1 : 101 }, (_, i) => ({
+        id: "l" + String(i).padStart(3, "0"),
+        fromId: "log",
+        toId: id,
+        predicate: "entry " + i,
+        revision: 1,
+        archived,
+      }))
+        .filter((row) => row.id > after)
+        .slice(0, 100);
+      await route.fulfill({
+        json: { version, projectId, kind: "backlinks", id, archived, items },
+      });
+    });
+    const rows = page.locator("#relationships li");
+    await click("Show backlinks");
+    await click("Next backlinks");
+    await rows.filter({ hasText: "entry 100" }).waitFor();
+    assert.equal(await rows.count(), 1);
+    await click("Previous backlinks");
+    await rows.first().waitFor();
+    assert.equal(await rows.count(), 100);
+    await click("Next backlinks");
+    await click("Show archived");
+    await page.getByRole("button", { name: "Restore", exact: true }).waitFor();
+    assert.equal(await rows.count(), 1);
+    assert.deepEqual(requests, [
+      ["backlinks", ""],
+      ["backlinks", "l099"],
+      ["backlinks", ""],
+      ["backlinks", "l099"],
+      ["archivedBacklinks", ""],
+    ]);
+    assert.deepEqual(errors, []);
+  },
+);

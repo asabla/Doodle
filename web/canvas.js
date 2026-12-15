@@ -75,9 +75,9 @@ function uid() {
   return crypto.randomUUID();
 }
 
-/** @param {string} token @param {string} project @param {Session} session @param {()=>Locator|undefined} passage @param {boolean} links */
-export function enableCanvas(token, project, session, passage, links) {
-  const studio = new Studio(token, project, session, links);
+/** @param {string} token @param {string} project @param {Session} session @param {()=>Locator|undefined} passage @param {boolean} links @param {boolean} manage */
+export function enableCanvas(token, project, session, passage, links, manage) {
+  const studio = new Studio(token, project, session, links, manage);
   studio.bind(passage);
 }
 
@@ -171,9 +171,9 @@ class Studio {
   surface = element("surface");
   world = element("world");
   sketch = new Sketch(element("sketch"));
-  /** @param {string} token @param {string} project @param {Session} session @param {boolean} links */
-  constructor(token, project, session, links) {
-    this.links = new Relationships(links, session.signal, (fields) =>
+  /** @param {string} token @param {string} project @param {Session} session @param {boolean} links @param {boolean} manage */
+  constructor(token, project, session, links, manage) {
+    this.links = new Relationships(links, manage, session.signal, (fields) =>
       this.call(fields),
     );
     this.token = token;

@@ -481,11 +481,13 @@
   border-width: 2px;
 }
 
-#link-access {
+#link-access,
+#manage-access {
   display: block;
   margin-bottom: 12px;
 }
 #relationships {
+  overflow-wrap: anywhere;
   margin: 16px 0;
   border-top: 1px solid var(--line);
   padding-top: 12px;
@@ -496,7 +498,15 @@
   font-size: 13px;
 }
 #relationships ul {
-  padding-left: 16px;
+  padding: 0;
+  list-style: none;
+}
+#relationships li {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+#relationships button {
+  margin: 4px 4px 0 0;
 }
 #link-dialog {
   overflow-wrap: anywhere;
