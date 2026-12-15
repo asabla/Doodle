@@ -25,6 +25,7 @@ func TestCanvasRevocationBeforeCommit(t *testing.T) {
 		fields string
 	}{
 		{editCanvas, `"operation":"save","id":"map","key":"first","expectedRevision":0,"document":{"title":"Before","items":[],"edges":[]}`},
+		{manageLinks, `"operation":"archiveRelationship","id":"link","key":"first","expectedRevision":1,"fromId":"a","toId":"b"`},
 		{promoteLinks, `"operation":"promote","id":"map","key":"first","expectedRevision":1,"edgeId":"e","fromId":"a","toId":"b","predicate":"names"`},
 	} {
 		a := testAPI(t)

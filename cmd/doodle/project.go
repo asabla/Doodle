@@ -88,7 +88,7 @@ func owner(args []string, out io.Writer) error {
 	switch {
 	case args[0] == "status" && len(args) == 2:
 		method = http.MethodGet
-	case slices.Contains([]string{"approve", "approve-records", "approve-library", "approve-canvas", "approve-links"}, args[0]) && len(args) == 3 && args[2] != "":
+	case slices.Contains([]string{"approve", "approve-records", "approve-library", "approve-canvas", "approve-links", "approve-manage-links"}, args[0]) && len(args) == 3 && args[2] != "":
 		path += "/" + url.PathEscape(args[2])
 	case args[0] == "revoke" && len(args) == 2:
 	default:

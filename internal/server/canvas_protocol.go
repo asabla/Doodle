@@ -17,16 +17,26 @@ func (c canvasCommand) validFields(data []byte) bool {
 	switch c.Operation {
 	case "placements":
 		return c.validPlacementQuery(data, f)
-	case "promote":
-		return f.exact("version", "operation", "projectId", "id", "key", "expectedRevision", "edgeId", "fromId", "toId", "predicate") && c.promotion("owner").Validate() == nil
-	case "backlinks":
-		return f.exact("version", "operation", "projectId", "id", "after") && identifier.MatchString(c.ID)
 	case "list":
 		return f.exact("version", "operation", "projectId", "after")
 	case "load":
 		return f.exact("version", "operation", "projectId", "id", "revision") && identifier.MatchString(c.ID) && c.Revision >= 0 && c.Revision <= maxRevision
 	case "save":
 		return f.exact("version", "operation", "projectId", "id", "key", "expectedRevision", "document") && c.Valid() && canvasFields(data, c)
+	}
+
+	return c.validRelationshipFields(f)
+}
+
+func (c canvasCommand) validRelationshipFields(f fields) bool {
+	switch c.Operation {
+	case "promote":
+		return f.exact("version", "operation", "projectId", "id", "key", "expectedRevision", "edgeId", "fromId", "toId", "predicate") && c.promotion("owner").Validate() == nil
+	case "backlinks", "archivedBacklinks":
+		return f.exact("version", "operation", "projectId", "id", "after") && identifier.MatchString(c.ID)
+	case "archiveRelationship", "restoreRelationship":
+		return f.exact("version", "operation", "projectId", "id", "key", "expectedRevision", "fromId", "toId") &&
+			identifier.MatchString(c.From) && identifier.MatchString(c.To) && c.Expected < maxRevision && c.relationshipChange("owner").Validate() == nil
 	}
 
 	return false

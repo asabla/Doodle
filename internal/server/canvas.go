@@ -14,11 +14,12 @@ const (
 	canvasPath    = "/api/v1/canvas"
 	canvasSession = "/api/canvas-session"
 	linkSession   = "/api/link-session"
+	manageSession = "/api/manage-links-session"
 	CanvasLimit   = 2 << 20
 )
 
 type Canvases interface {
-	Backlinks(context.Context, research.Ref, string) ([]research.Record, error)
+	Backlinks(context.Context, research.Ref, string, bool) ([]research.Record, error)
 	Canvases(context.Context, string, string) ([]research.CanvasInfo, error)
 	Canvas(context.Context, research.Ref, int64) (research.CanvasRevision, error)
 	SaveCanvas(context.Context, research.CanvasEdit) (research.CanvasRevision, error)
@@ -65,13 +66,10 @@ func (a *access) canvas(w http.ResponseWriter, r *http.Request, lock sync.Locker
 		return
 	}
 
-	minimum := editCanvas
-	if cmd.Operation == "promote" || cmd.Operation == "backlinks" {
-		minimum = promoteLinks
-	}
+	minimum := cmd.minimum()
 
 	lock.Lock()
-	if !allowed(minimum) || (minimum == promoteLinks && a.project.Records == nil) {
+	if !allowed(minimum) || (minimum >= promoteLinks && a.project.Records == nil) {
 		lock.Unlock()
 		w.WriteHeader(http.StatusForbidden)
 
@@ -97,6 +95,17 @@ type canvasCommand struct {
 	research.CanvasEdit
 }
 
+func (c canvasCommand) minimum() permission {
+	switch c.Operation {
+	case "archiveRelationship", "restoreRelationship", "archivedBacklinks":
+		return manageLinks
+	case "promote", "backlinks":
+		return promoteLinks
+	default:
+		return editCanvas
+	}
+}
+
 func (a *access) runCanvas(ctx context.Context, c canvasCommand, actor string) (reply, error) {
 	store := a.project.Canvases
 
@@ -107,15 +116,12 @@ func (a *access) runCanvas(ctx context.Context, c canvasCommand, actor string) (
 
 	switch c.Operation {
 	case "promote":
-		r, err := a.project.Records.Mutate(ctx, c.promotion(actor), a.now())
-		if err != nil {
-			return canvasFailure(err)
-		}
-
-		return reply{"version": 1, "projectId": c.Project, "kind": "relationship", "relationship": relationship(r)}, nil
+		return a.writeRelationship(ctx, c.promotion(actor))
 	case "placements":
 		return c.placements(ctx, store)
-	case "backlinks":
+	case "archiveRelationship", "restoreRelationship":
+		return a.changeRelationship(ctx, c, actor)
+	case "backlinks", "archivedBacklinks":
 		return c.backlinks(ctx, store)
 	case "list":
 		items, err := store.Canvases(ctx, c.Project, c.After)
@@ -164,12 +170,52 @@ func (c canvasCommand) promotion(actor string) research.Command {
 	}
 }
 
+func (c canvasCommand) relationshipChange(actor string) research.Command {
+	op := "archive"
+	if c.Operation == "restoreRelationship" {
+		op = "restore"
+	}
+
+	return research.Command{
+		Actor: actor, Operation: op, Key: c.Key, Expected: c.Expected,
+		Target: research.Ref{Project: c.Project, ID: c.ID},
+	}
+}
+
+func (a *access) changeRelationship(ctx context.Context, c canvasCommand, actor string) (reply, error) {
+	cmd := c.relationshipChange(actor)
+
+	current, err := a.project.Records.Record(ctx, cmd.Target)
+	if err != nil {
+		return canvasFailure(err)
+	}
+
+	// Kind and direction are immutable. Let Mutate check the retry receipt
+	// before it checks the revision or the current archive state.
+	if current.Kind != research.Relationship || current.From.ID != c.From || current.To.ID != c.To {
+		return failure("invalidRequest"), nil
+	}
+
+	return a.writeRelationship(ctx, cmd)
+}
+
+func (a *access) writeRelationship(ctx context.Context, cmd research.Command) (reply, error) {
+	r, err := a.project.Records.Mutate(ctx, cmd, a.now())
+	if err != nil {
+		return canvasFailure(err)
+	}
+
+	return reply{"version": 1, "projectId": cmd.Target.Project, "kind": "relationship", "relationship": relationship(r)}, nil
+}
+
 func relationship(r research.Record) reply {
-	return reply{"id": r.Ref.ID, "fromId": r.From.ID, "toId": r.To.ID, "predicate": r.Text}
+	return reply{"id": r.Ref.ID, "fromId": r.From.ID, "toId": r.To.ID, "predicate": r.Text, "revision": r.Revision, "archived": r.Archived}
 }
 
 func (c canvasCommand) backlinks(ctx context.Context, store Canvases) (reply, error) {
-	records, err := store.Backlinks(ctx, research.Ref{Project: c.Project, ID: c.ID}, c.After)
+	archived := c.Operation == "archivedBacklinks"
+
+	records, err := store.Backlinks(ctx, research.Ref{Project: c.Project, ID: c.ID}, c.After, archived)
 	if err != nil {
 		return canvasFailure(err)
 	}
@@ -179,5 +225,5 @@ func (c canvasCommand) backlinks(ctx context.Context, store Canvases) (reply, er
 		items = append(items, relationship(r))
 	}
 
-	return reply{"version": 1, "kind": "backlinks", "projectId": c.Project, "id": c.ID, "items": items}, nil
+	return reply{"version": 1, "kind": "backlinks", "projectId": c.Project, "id": c.ID, "archived": archived, "items": items}, nil
 }

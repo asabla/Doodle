@@ -33,6 +33,7 @@ const (
 	readLibrary
 	editCanvas
 	promoteLinks
+	manageLinks
 )
 
 type grant struct {
@@ -70,6 +71,8 @@ func (a *access) request(w http.ResponseWriter, r *http.Request) {
 		scope = editCanvas
 	case linkSession:
 		scope = promoteLinks
+	case manageSession:
+		scope = manageLinks
 	}
 
 	a.pending = grant{scope: scope, token: token, until: a.now().Add(time.Minute)}
