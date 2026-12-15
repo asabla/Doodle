@@ -421,30 +421,54 @@
       </div>
       <div class="q-layout">
         <section id="q-browser" aria-label="Question queue">
-          <form id="q-filters" autocomplete="off">
-            <div class="q-controls">
-              <input
-                id="q-filter"
-                type="search"
-                aria-label="Filter question text"
-                placeholder="Find text (case-sensitive)"
-              />
-              <button type="submit">Search</button>
-            </div>
-            <div class="q-controls">
-              <select id="q-state" aria-label="Question status">
-                <option value="">All statuses</option>
-                <option value="open">Open</option>
-                <option value="deferred">Deferred</option>
-                <option value="resolved">Resolved</option>
-                <option value="reopened">Reopened</option>
-              </select>
-              <select id="q-order" aria-label="Question order">
-                <option value="newest">Latest change first</option>
-                <option value="oldest">Oldest change first</option>
-              </select>
-            </div>
-          </form>
+          <div class="q-search">
+            <form id="q-filters" autocomplete="off">
+              <div class="q-controls">
+                <input
+                  id="q-filter"
+                  type="search"
+                  aria-label="Filter question text"
+                  placeholder="Find text (case-sensitive)"
+                />
+                <button type="submit">Search</button>
+              </div>
+              <div class="q-controls">
+                <select id="q-state" aria-label="Question status">
+                  <option value="">All statuses</option>
+                  <option value="open">Open</option>
+                  <option value="deferred">Deferred</option>
+                  <option value="resolved">Resolved</option>
+                  <option value="reopened">Reopened</option>
+                </select>
+                <select id="q-order" aria-label="Question order">
+                  <option value="newest">Latest change first</option>
+                  <option value="oldest">Oldest change first</option>
+                </select>
+              </div>
+            </form>
+            <details id="q-saved">
+              <summary id="q-saved-title">Saved filters</summary>
+              <div id="q-choices"></div>
+              <form id="q-store" autocomplete="off">
+                <p>
+                  Save the name, search text, status and order in this browser.
+                  Anyone using this profile can read them.
+                </p>
+                <div class="q-buttons">
+                  <input
+                    type="text"
+                    id="q-name"
+                    required
+                    maxlength="60"
+                    aria-label="Filter name"
+                    placeholder="Filter name"
+                  />
+                  <button type="submit">Save filter</button>
+                </div>
+              </form>
+              <p id="q-feedback" role="status"></p>
+            </details>
+          </div>
           <div class="q-controls">
             <span id="q-count" aria-live="polite"></span
             ><button id="q-new" type="button">New question</button>
