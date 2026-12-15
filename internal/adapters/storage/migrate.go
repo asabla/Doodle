@@ -27,7 +27,10 @@ var addAssets string
 //go:embed migrations/000005_citations.sql
 var addCitations string
 
-var steps = []string{createProject, addRevision, addRecords, addAssets, addCitations}
+//go:embed migrations/000006_jobs.sql
+var addJobs string
+
+var steps = []string{createProject, addRevision, addRecords, addAssets, addCitations, addJobs}
 
 // checkpoint lets the crash test stop the actual process between writes.
 type checkpoint func(string)
@@ -97,6 +100,10 @@ func validate(q query, version int) error {
 		return errors.New("invalid project identity or revision")
 	}
 
+	return validateTables(q, version)
+}
+
+func validateTables(q query, version int) error {
 	if version >= 3 {
 		var tables int
 		if err := q.QueryRow("SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('research_records','research_changes')").Scan(&tables); err != nil || tables != 2 {
@@ -115,6 +122,13 @@ func validate(q query, version int) error {
 		var tables int
 		if err := q.QueryRow("SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('citation_history')").Scan(&tables); err != nil || tables != 1 {
 			return errors.New("incomplete citations schema")
+		}
+	}
+
+	if version >= 6 {
+		var tables int
+		if err := q.QueryRow("SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('jobs','job_events','job_chunks')").Scan(&tables); err != nil || tables != 3 {
+			return errors.New("incomplete jobs schema")
 		}
 	}
 
