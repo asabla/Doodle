@@ -2,7 +2,7 @@
 
 A local research workspace for people and their tools. The first release will connect source material, notes and questions on a freeform canvas.
 
-Create or open a [local project](docs/serve.md) and check its title and revision from a terminal or an approved browser tab. Import and editing are still in development.
+Create or open a [local project](docs/serve.md) and check its title and revision from a terminal or an approved browser tab. Use the [records CLI](docs/records-cli.md) to create and edit notes from scripts. File imports and browser editing are still in development.
 
 ## Run from a checkout
 
