@@ -1197,3 +1197,73 @@ test(
     assert.deepEqual(errors, []);
   },
 );
+
+test(
+  "place two distinct selections in one named section and undo as a unit",
+  { timeout: 45000 },
+  async (t) => {
+    const { page, click, label, saved, load, resolvePassage, errors, login } =
+      await setup(t);
+    await click("Search project");
+    await page.getByLabel("Exact phrase").fill("Holding position.");
+    await click("Search");
+    await page.locator("#hits button").click();
+    await click("Pin passage");
+    const pair = page.locator("#place-comparison");
+    assert.ok(await pair.isHidden());
+    await click("Next occurrence");
+    await pair.press("Enter");
+    await click("New canvas");
+    await label("Ship time");
+    await saved(1);
+    const id = await page.locator("#board-list").inputValue();
+    const read = () => load(id).document;
+    await click("Place both here");
+    await click("Cancel");
+    assert.equal(read().items.length, 0);
+    await click("Place both here");
+    await label("Who said this first?");
+    await saved(2);
+    const original = read();
+    assert.equal(original.items.length, 3);
+    assert.deepEqual(original.edges, []);
+    const [frame, a, b] = original.items;
+    assert.equal(frame.text, "Who said this first?");
+    assert.equal(frame.kind, "section");
+    assert.ok(a.x + a.width < b.x);
+    assert.equal(a.y, b.y);
+    const log = readFileSync(
+      "testdata/north-sound/inputs/vessel-log.txt",
+      "utf8",
+    );
+    const quote = "Holding position.";
+    for (const [item, offset] of [
+      [a, log.indexOf(quote)],
+      [b, log.lastIndexOf(quote)],
+    ]) {
+      assert.equal(item.parent, frame.id);
+      assert.equal(item.kind, "passage");
+      assert.equal(item.text, undefined);
+      assert.equal(
+        item.locator.startByte,
+        Buffer.byteLength(log.slice(0, offset)),
+      );
+      assert.equal(resolvePassage(item.locator).quote, quote);
+    }
+    await click("Undo");
+    await saved(3);
+    assert.equal(read().items.length, 0);
+    await click("Redo");
+    await saved(4);
+    assert.deepEqual(read(), original);
+    await click("Back to reader");
+    assert.ok(await pair.isVisible());
+    await click("Unpin passage");
+    assert.ok(await pair.isHidden());
+    await login();
+    await click("Canvases");
+    await saved(4);
+    assert.deepEqual(read(), original);
+    assert.deepEqual(errors, []);
+  },
+);

@@ -286,7 +286,7 @@ function switchView(searching) {
 export function enableLibrary(token, project, session) {
   const library = new Library(token, project, session);
   library.bind();
-  return () => library.selection;
+  return () => ({ current: library.selection, pinned: library.pinned.locator });
 }
 
 class Library {
@@ -529,10 +529,20 @@ class Library {
   /** @param {boolean} searching */
   showComparison(searching) {
     const visible = searching && Boolean(this.pinned.locator);
-    button("save-comparison").hidden = !visible || !this.selection;
+    this.comparisonActions(visible);
     element("comparison").hidden = !visible;
     button("pin-original").hidden = visible;
     element("fixed").hidden = visible || !this.session.hasPinnedNote();
+  }
+
+  /** @param {boolean} visible */
+  comparisonActions(visible) {
+    const ready = visible && this.selection && this.pinned.locator;
+    button("save-comparison").hidden = !ready;
+    button("place-comparison").hidden =
+      !ready ||
+      button("place-passage").hidden ||
+      this.pinned.reference === this.citation.reference;
   }
 
   pin() {
@@ -581,7 +591,7 @@ class Library {
   /** @param {string} message */
   clear(message) {
     this.cancelRestore();
-    button("save-comparison").hidden = true;
+    this.comparisonActions(false);
     this.picker.close();
     this.source = undefined;
     this.selection = undefined;
@@ -780,7 +790,6 @@ class Library {
   /** @param {Awaited<ReturnType<typeof verify>>} source @param {number} start @param {number} end */
   present(source, start, end) {
     this.cancelRestore();
-    button("save-comparison").hidden = !this.pinned.locator;
     this.start = start;
     this.end = end;
     const position = this.position;
@@ -790,6 +799,7 @@ class Library {
     const endByte = startByte + encoder.encode(quote).length;
     this.selection = { ...source.locator, startByte, endByte };
     this.citation.set(this.selection, source.origin);
+    this.comparisonActions(Boolean(this.pinned.locator));
     element("position").textContent =
       position + 1 + " of " + source.positions.length;
     const custom =
