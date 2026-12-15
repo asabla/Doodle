@@ -18,6 +18,7 @@ func TestPublicRoutes(t *testing.T) {
 		{"/app.js", "text/javascript", "serverStatus"},
 		{"/library.js", "text/javascript", "enableLibrary"},
 		{"/canvas.js", "text/javascript", "enableCanvas"},
+		{"/backlinks.js", "text/javascript", "incoming"},
 		{"/relationships.js", "text/javascript", "Relationships"},
 		{"/canvas-reader.js", "text/javascript", "CanvasReader"},
 		{"/places.js", "text/javascript", "PlacementFinder"},

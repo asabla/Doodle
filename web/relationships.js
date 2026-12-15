@@ -1,10 +1,5 @@
-import {
-  CanvasRejection,
-  CanvasConflict,
-  array,
-  record,
-  text,
-} from "./board.js";
+import { CanvasRejection, CanvasConflict } from "./board.js";
+import { incoming, readLink } from "./backlinks.js";
 import { element, input } from "./reader.js";
 
 /** @typedef {import("./board.js").Item} Item */
@@ -49,69 +44,6 @@ function dialog() {
   return node;
 }
 
-/** @param {unknown} value @param {string} target */
-function readLink(value, target) {
-  const row = record(value);
-  if (row.toId !== target) {
-    throw new Error("Wrong target");
-  }
-  return {
-    id: text(row.id),
-    fromId: text(row.fromId),
-    predicate: text(row.predicate),
-  };
-}
-
-/** @param {HTMLElement} panel @param {string} target @param {Request} call */
-function incoming(panel, target, call) {
-  const list = document.createElement("ul");
-  const state = document.createElement("p");
-  state.role = "status";
-  const more = document.createElement("button");
-  more.textContent = "Show backlinks";
-  panel.append(list, state, more);
-  let after = "";
-  const load = async () => {
-    more.disabled = true;
-    state.textContent = "Loading backlinks…";
-    const data = await call({ operation: "backlinks", id: target, after });
-    if (!more.isConnected) {
-      return;
-    }
-    if (data.kind !== "backlinks" || data.id !== target) {
-      throw new Error("Wrong record");
-    }
-    const page = array(data.items).map((value) => readLink(value, target));
-    const fragment = document.createDocumentFragment();
-    let previous = after;
-    for (const row of page) {
-      if (row.id <= previous) {
-        throw new Error("Invalid page");
-      }
-      const item = document.createElement("li");
-      item.textContent = row.predicate + " · From " + row.fromId;
-      fragment.append(item);
-      previous = row.id;
-    }
-    list.append(fragment);
-    after = previous;
-    state.textContent = after
-      ? "Incoming relationships · " + list.childElementCount
-      : "No incoming relationships.";
-    more.textContent = "Load more backlinks";
-    more.hidden = page.length < 100;
-  };
-  more.addEventListener("click", () => {
-    load()
-      .catch(() => {
-        state.textContent = "Could not read backlinks. Try again.";
-      })
-      .finally(() => {
-        more.disabled = false;
-      });
-  });
-}
-
 export class Relationships {
   panel = element("relationships");
   field = input("predicate");
@@ -119,8 +51,9 @@ export class Relationships {
   cancel = button("cancel-link");
   modal = dialog();
   /** @type {Proposal|undefined} */ proposal;
-  /** @param {boolean} allowed @param {AbortSignal} signal @param {Request} call */
-  constructor(allowed, signal, call) {
+  /** @param {boolean} allowed @param {boolean} manage @param {AbortSignal} signal @param {Request} call */
+  constructor(allowed, manage, signal, call) {
+    this.manage = manage;
     this.allowed = allowed;
     this.call = call;
     this.signal = signal;
@@ -182,7 +115,7 @@ export class Relationships {
     if (this.allowed && target) {
       this.panel.hidden = false;
       this.panel.textContent = item?.locator ? "Whole source" : "Note";
-      incoming(this.panel, target, this.call);
+      incoming(this.panel, target, this.call, this.manage);
       return;
     }
     if (!edge) {
@@ -246,7 +179,7 @@ export class Relationships {
     if (this.signal.aborted) {
       return;
     }
-    const link = readLink(result.relationship, request.toId);
+    const link = readLink(result.relationship, request.toId, false);
     if (
       result.kind !== "relationship" ||
       link.fromId !== request.fromId ||

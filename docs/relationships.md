@@ -19,6 +19,16 @@ To archive or restore relationships, request a separate code at `POST /api/manag
 
 After a lost reply, choose **Retry relationship** in the open dialog to reuse the original request. If you have closed it, check the destination's backlinks before submitting again.
 
+## Remove a line or archive a relationship
+
+Use **Remove line** on a selected line to change this board alone. To change a relationship across the project, enable both relationship options before requesting canvas access. Approve with `approve-manage-links`.
+
+1. Select the destination note or a passage from the destination source. Choose **Show backlinks** for active relationships or **Show archived** for archived ones. Each page contains at most 100 results.
+2. Choose **Archive** or **Restore** beside a name. Check the direction, record IDs and revision. **Cancel** returns to the list without making a change.
+3. Confirm to change the project relationship. The list reloads. Switch lists to check the result. The board keeps its lines and revision.
+
+If the reply is lost, retry from the open confirmation to reuse the request key. If someone else changed the relationship, refresh and check the new revision first.
+
 ## Promote a saved line
 
 Use `doodle canvas OWNER_FILE < request.json` or an approved bearer token with `POST /api/v1/canvas`. Supply a separate predicate of 1 to 256 UTF-8 bytes with visible text. Replace the example IDs with the IDs from the saved canvas.
