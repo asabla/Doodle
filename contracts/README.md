@@ -1,6 +1,6 @@
 # Doodle application protocol v1
 
-Use the [JSON Schema](v1/schema.json) as the transport contract. Every message has a numeric version. The operations work on project records. No client needs a database path, connection or file layout. This is a development interface. The installed command and web server do not expose it yet.
+Use the [JSON Schema](v1/schema.json) as the transport contract. Every message has a numeric version. The operations work on project records. No client needs a database path, connection or file layout. The [local server](../docs/records-api.md) exposes the note operations and change feed when the owner enables them. Discover operations before use. The example session and live server have different capabilities.
 
 ## Run one session
 

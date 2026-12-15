@@ -21,7 +21,35 @@ export function checkReply(request: Request, response: Response): void {
         throw new Error("Missing change feed");
       }
       break;
+    case "note":
+      if (
+        request.operation !== "readNote" ||
+        request.id !== response.note.id ||
+        request.projectId !== response.note.projectId
+      ) {
+        throw new Error("Wrong note");
+      }
+      break;
+    case "notes":
+      if (
+        request.operation !== "listNotes" ||
+        response.items.length > request.limit ||
+        response.items.some((n) => n.projectId !== request.projectId)
+      ) {
+        throw new Error("Wrong page");
+      }
+      break;
     case "saved":
+      if (request.operation === "createNote") {
+        if (
+          response.note.projectId !== request.projectId ||
+          response.note.revision !== 1 ||
+          response.note.text !== request.text
+        ) {
+          throw new Error("Unexpected new note");
+        }
+        break;
+      }
       if (
         request.operation !== "editNote" ||
         response.note.id !== request.id ||

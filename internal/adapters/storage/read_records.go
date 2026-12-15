@@ -161,3 +161,8 @@ func (p *Project) Changes(ctx context.Context, project string, after int64, limi
 
 	return result, rows.Err()
 }
+
+// Notes returns an active page for a snapshot rebuild.
+func (p *Project) Notes(ctx context.Context, project, after string, limit int) ([]research.Record, error) {
+	return p.ListRecords(ctx, project, RecordFilter{Kind: research.Note, After: after, Limit: limit})
+}

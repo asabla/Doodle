@@ -9,6 +9,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"net/netip"
@@ -102,6 +103,18 @@ func (c *control) handler(a *access) http.Handler {
 
 		w.WriteHeader(http.StatusNoContent)
 	})
+
+	if a.project.Records != nil {
+		mux.HandleFunc("POST /approve-records/{code}", func(w http.ResponseWriter, r *http.Request) {
+			if !a.authorize(r.PathValue("code"), true) {
+				w.WriteHeader(http.StatusForbidden)
+				return
+			}
+
+			w.WriteHeader(http.StatusNoContent)
+		})
+	}
+
 	mux.HandleFunc("POST /revoke", func(w http.ResponseWriter, _ *http.Request) {
 		a.revoke()
 
@@ -116,11 +129,16 @@ func (c *control) handler(a *access) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Connection", "close")
 		w.Header().Set("Cache-Control", "no-store")
+
+		if r.Method == http.MethodPost && r.URL.Path == "/api/v1" && a.project.Records != nil {
+			c.ownerRecords(a, w, r)
+			return
+		}
+
 		c.mu.Lock()
 		defer c.mu.Unlock()
 
-		if r.Host != c.key.Address || len(r.Header.Values("Origin")) != 0 || !a.now().Before(c.until) ||
-			!authorized(r.Header.Values("Authorization"), c.key.Token) {
+		if !c.permits(a, r) {
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
@@ -133,9 +151,17 @@ func authorized(headers []string, token string) bool {
 	return token != "" && len(headers) == 1 && subtle.ConstantTimeCompare([]byte(headers[0]), []byte("Bearer "+token)) == 1
 }
 
+func (c *control) permits(a *access, r *http.Request) bool {
+	return r.Host == c.key.Address && len(r.Header.Values("Origin")) == 0 && a.now().Before(c.until) && authorized(r.Header.Values("Authorization"), c.key.Token)
+}
+
 // OwnerRequest connects directly to the pinned loopback listener without
 // using proxy settings, following redirects or accepting system roots.
 func OwnerRequest(ctx context.Context, file, method, path string) (*http.Response, error) {
+	return ownerRequest(ctx, file, method, path, nil)
+}
+
+func ownerRequest(ctx context.Context, file, method, path string, body io.Reader) (*http.Response, error) {
 	info, err := os.Lstat(file)
 	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o077 != 0 || info.Size() > 8192 {
 		return nil, errors.New("expected private owner file")
@@ -165,9 +191,13 @@ func OwnerRequest(ctx context.Context, file, method, path string) (*http.Respons
 	roots.AddCert(cert)
 	transport := &http.Transport{DisableKeepAlives: true, TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS13}}
 
-	req, err := http.NewRequestWithContext(ctx, method, "https://"+addr.String()+path, nil)
+	req, err := http.NewRequestWithContext(ctx, method, "https://"+addr.String()+path, body)
 	if err != nil {
 		return nil, err
+	}
+
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
 	}
 
 	req.Header.Set("Authorization", "Bearer "+key.Token)

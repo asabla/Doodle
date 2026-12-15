@@ -10,14 +10,15 @@ import (
 
 // Project is the startup snapshot. Never include a path or a settings file here.
 type Project struct {
-	ID         string `json:"id"`
-	Title      string `json:"title"`
-	Revision   int64  `json:"revision"`
-	Format     int    `json:"format"`
-	Offline    bool   `json:"offline"`
-	Restricted bool   `json:"restricted"`
-	Workers    int    `json:"workers"`
-	Headless   bool   `json:"headless"`
+	Records    Records `json:"-"`
+	ID         string  `json:"id"`
+	Title      string  `json:"title"`
+	Revision   int64   `json:"revision"`
+	Format     int     `json:"format"`
+	Offline    bool    `json:"offline"`
+	Restricted bool    `json:"restricted"`
+	Workers    int     `json:"workers"`
+	Headless   bool    `json:"headless"`
 }
 
 type grant struct {
@@ -27,6 +28,8 @@ type grant struct {
 
 // A pending request can replace another request but cannot displace an approved tab.
 type access struct {
+	api             recordsAPI
+	allowRecords    bool
 	project         Project
 	now             func() time.Time
 	mu              sync.Mutex
@@ -50,7 +53,9 @@ func (a *access) request(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]string{"code": code, "token": token})
 }
 
-func (a *access) approve(code string) bool {
+func (a *access) approve(code string) bool { return a.authorize(code, false) }
+
+func (a *access) authorize(code string, records bool) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
@@ -58,6 +63,7 @@ func (a *access) approve(code string) bool {
 		return false
 	}
 
+	a.allowRecords = records
 	a.active = grant{a.pending.token, a.now().Add(10 * time.Minute)}
 	a.pending = grant{}
 	a.code = ""
@@ -69,6 +75,7 @@ func (a *access) revoke() {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
+	a.allowRecords = false
 	a.active = grant{}
 	a.pending = grant{}
 	a.code = ""

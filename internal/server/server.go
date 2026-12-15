@@ -60,7 +60,7 @@ func serveProject(ctx context.Context, listener net.Listener, version string, ou
 		return err
 	}
 
-	session := &access{project: project, now: time.Now}
+	session := &access{project: project, now: time.Now, api: newRecords(project)}
 
 	err = servePair(ctx, listener, private, owner, session, version, out)
 
@@ -97,7 +97,7 @@ func servePair(ctx context.Context, public, private net.Listener, owner *control
 }
 
 func run(ctx context.Context, listener net.Listener, h http.Handler) error {
-	srv := &http.Server{Handler: h, ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
+	srv := &http.Server{Handler: h, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
 
 	done := make(chan error, 1)
 	go func() { done <- srv.Serve(listener) }()
@@ -130,6 +130,10 @@ func handler(host, version string, session *access) http.Handler {
 	if session != nil && !session.project.Headless {
 		mux.HandleFunc("POST /api/session", session.request)
 		mux.HandleFunc("GET /api/project", session.inspect)
+
+		if session.project.Records != nil {
+			mux.HandleFunc("POST /api/v1", session.browserRecords)
+		}
 	}
 
 	web.Register(mux)
