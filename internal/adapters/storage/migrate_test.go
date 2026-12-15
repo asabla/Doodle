@@ -71,7 +71,12 @@ func TestStorageChild(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	if action == "transfer" {
+		interruptedTransfer(t, p)
+	}
+
 	closeProject(t, p)
+
 	t.Fatal("did not reach", action)
 }
 
@@ -101,7 +106,7 @@ func TestProcessLock(t *testing.T) {
 }
 
 func TestInterruptedMigration(t *testing.T) {
-	for _, at := range []string{"backup-create", "backup-copy", "backup-sync", "backup-link", "backup-unlink", "backup-ready", "schema-2", "version-2", "schema-3", "version-3", "commit"} {
+	for _, at := range []string{"backup-create", "backup-copy", "backup-sync", "backup-link", "backup-unlink", "backup-ready", "schema-2", "version-2", "schema-3", "version-3", "schema-4", "version-4", "commit"} {
 		t.Run(at, func(t *testing.T) {
 			dir := fixture(t)
 			path := filepath.Join(dir, database)
@@ -156,6 +161,10 @@ func checkRows(t *testing.T, path string, format int) {
 	var tables int
 	if err := db.QueryRow("SELECT count(*) FROM sqlite_schema WHERE name IN ('research_changes','research_records')").Scan(&tables); err != nil || tables != map[bool]int{false: 0, true: 2}[format >= 3] {
 		t.Fatal("unexpected research table count", tables, err)
+	}
+
+	if err := db.QueryRow("SELECT count(*) FROM sqlite_schema WHERE name IN ('asset_versions','asset_inputs')").Scan(&tables); err != nil || tables != map[bool]int{false: 0, true: 2}[format >= 4] {
+		t.Fatal("unexpected asset table count", tables, err)
 	}
 
 	for query, want := range map[string]string{

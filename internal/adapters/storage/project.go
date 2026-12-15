@@ -26,10 +26,11 @@ var (
 
 type Project struct {
 	// Keep the directory locked until every operation has left its transaction.
-	lifetime sync.RWMutex
-	db       *sql.DB
-	dir      *os.File
-	readOnly bool
+	lifetime  sync.RWMutex
+	transfers sync.RWMutex
+	db        *sql.DB
+	dir       *os.File
+	readOnly  bool
 }
 
 type Info struct {
@@ -58,7 +59,12 @@ func Open(path string, readOnly bool) (*Project, error) {
 }
 
 func open(path string, readOnly bool, title string, after checkpoint) (*Project, error) {
-	dir, err := lock(path, readOnly)
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return nil, err
+	}
+
+	dir, err := lock(absolute, readOnly)
 	if err != nil {
 		return nil, err
 	}
