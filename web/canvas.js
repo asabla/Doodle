@@ -167,6 +167,7 @@ class Studio {
   set selected(id) {
     this.selection = new Set(id ? [id] : []);
   }
+  /** @type {boolean|undefined} */ details;
   drawing = false;
   connecting = "";
   /** @type {{id:string,end:"from"|"to"}|undefined} */ replacement;
@@ -262,6 +263,10 @@ class Studio {
   actions(options) {
     /** @type {Record<string,()=>void>} */
     const controls = {
+      "toggle-details": () => {
+        this.details = Boolean(element("properties").hidden);
+        this.updateDetails();
+      },
       "find-places": () => {
         const item = this.item();
         if (item && this.current && !this.blocked()) {
@@ -373,6 +378,7 @@ class Studio {
     this.clearWire();
     this.token = "";
     this.current = undefined;
+    this.details = undefined;
     this.view = undefined;
     this.folds.clear();
     this.folded.clear();
@@ -620,6 +626,8 @@ class Studio {
     this.current = board;
     this.updateMenu(board);
     this.selected = this.connecting = "";
+    this.details = undefined;
+    this.updateDetails();
     this.past = [];
     this.future = [];
     const sections = new Set(
@@ -639,6 +647,8 @@ class Studio {
   centerPlacement(board, item) {
     this.expandParents(board, [item.id]);
     this.selected = item.id;
+    // Measure the usable width after the selection opens its details.
+    this.updateDetails();
     this.camera = fit(
       { title: board.title, items: [item], edges: [] },
       this.surface.clientWidth,
@@ -841,7 +851,9 @@ class Studio {
     button("undo").disabled = disabled || !this.past.length;
     button("redo").disabled = disabled || !this.future.length;
     element("recovery").hidden = !this.pending || this.busy;
+    this.updateDetails();
     if (this.pending && !this.busy) {
+      this.reader.close();
       element("properties").scrollTop = 0;
     }
     button("reveal-ends").disabled = disabled;
@@ -1549,7 +1561,17 @@ class Studio {
     }
   }
 
+  updateDetails() {
+    const recovering = !element("recovery").hidden;
+    const visible = recovering || (this.details ?? this.selection.size > 0);
+    const toggle = button("toggle-details");
+    toggle.disabled = recovering || this.blocked();
+    toggle.setAttribute("aria-expanded", String(visible));
+    element("properties").hidden = !visible;
+  }
+
   inspect() {
+    this.updateDetails();
     const i = this.item();
     const edge = this.edge();
     const many = this.selection.size > 1;
