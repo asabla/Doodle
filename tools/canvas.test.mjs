@@ -938,6 +938,53 @@ test(
   },
 );
 
+test(
+  "reclaim idle canvas space and always expose recovery after a failed save",
+  { timeout: 30000 },
+  async (t) => {
+    const { page, click, label, saved, load, errors } = await setup(t);
+    await click("Canvases");
+    await click("New canvas");
+    await label("Interviews");
+    await saved(1);
+    const panel = page.locator("#properties");
+    const width = async () =>
+      (await page.locator("#board-area").boundingBox()).width;
+    assert.ok(await panel.isHidden());
+    const full = await width();
+    await click("Add text");
+    await label("Call the watch officer");
+    await saved(2);
+    assert.ok(await panel.isVisible());
+    assert.ok((await width()) < full);
+    await page.locator("#toggle-details").press("Enter");
+    assert.ok(await panel.isHidden());
+    assert.equal(await width(), full);
+    await page.route(
+      "**/api/v1/canvas",
+      async (route) => {
+        await route.fetch();
+        await route.abort();
+      },
+      { times: 1 },
+    );
+    await click("Rename");
+    await label("Interviews · June");
+    await page.getByText(/Save not confirmed/).waitFor();
+    assert.ok(await panel.isVisible());
+    assert.ok(await page.locator("#toggle-details").isDisabled());
+    await click("Retry save");
+    await saved(3);
+    assert.ok(await panel.isHidden());
+    const id = await page.locator("#board-list").inputValue();
+    assert.equal(load(id).revision, 3);
+    assert.equal(load(id).document.items.length, 1);
+    await click("Details");
+    assert.ok(await page.locator("#geometry").isVisible());
+    assert.deepEqual(errors, []);
+  },
+);
+
 test("only remember the centre and zoom of an opted-in canvas", async (t) => {
   const { page, load, click, login, saved, errors } = await openBoard(t, [
     card("sample", 0, 0),

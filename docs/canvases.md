@@ -125,3 +125,7 @@ Switching or reloading boards, removing the open placement or leaving the editor
 With canvas access, pin a passage and select a different passage in the search reader. The second selection can be another occurrence in the same version. **Place comparison** opens the canvas editor. Choose a canvas, then **Place both here**. Give the section a title or a question. Cancel leaves the canvas unchanged.
 
 One save places the pinned passage on the left and the current passage on the right. The section and both references use three placements. If there is no space nearby, pan to an empty area. Undo removes all three together. The title belongs to the canvas. No shared question or relationship is created. Select either passage and use **Open beside** to inspect its original.
+
+## Use the full canvas
+
+The details pane opens with the first selection and leaves the full width available on an empty canvas. Use **Details** to keep the pane open or closed on this board. Changing boards resets this choice. At intermediate widths close the source reader to show placement details again. A failed save always shows the recovery controls, even if you hid the pane.

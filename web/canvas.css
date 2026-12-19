@@ -18,6 +18,40 @@
   border-bottom: 1px solid var(--line);
   background: var(--soft);
 }
+#board-tools button:not(#drop-item) {
+  border-color: transparent;
+  background: transparent;
+  padding: 6px 8px;
+}
+#board-tools
+  button:not(#drop-item):is(
+    :hover,
+    [aria-pressed="true"],
+    [aria-expanded="true"]
+  ) {
+  color: var(--ink);
+  background: var(--tint);
+  border-color: var(--line);
+}
+.board-history,
+#toggle-details {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#toggle-details {
+  margin-left: auto;
+}
+#board-tools svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.75;
+  stroke: currentColor;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 #board-tools .rule {
   border-left: 1px solid var(--line);
   height: 20px;
@@ -587,6 +621,19 @@
   }
 }
 
+@media (width > 740px) {
+  #studio:has(#properties[hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #studio:has(#properties[hidden]):has(#canvas-reader:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) clamp(340px, 34vw, 560px);
+  }
+}
+@media (741px <= width < 1100px) {
+  #studio:has(#canvas-reader:not([hidden])) #toggle-details {
+    display: none;
+  }
+}
 #places {
   width: min(600px, 95vw);
 }
