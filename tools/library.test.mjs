@@ -706,3 +706,73 @@ test(
     assert.deepEqual(errors, []);
   },
 );
+
+test(
+  "select original lines across CRLF and a blank line",
+  { timeout: 45000 },
+  async (t) => {
+    const { browser, owner, url, command } = await browserProject(t, []);
+    const project = JSON.parse(command(["status", owner])).id;
+    const source = "head\r\nÅsa 𝄞\r\n\nend";
+    const receipt = JSON.parse(
+      command(["add", owner, project, "first", "-"], source),
+    ).entries[0].receipt;
+    const page = await browser.newPage({
+      viewport: { width: 1360, height: 800 },
+    });
+    page.setDefaultTimeout(5000);
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, "clipboard", { value: undefined }),
+    );
+    const click = (name) =>
+      page.getByRole("button", { name, exact: true }).click();
+    await page.goto(url);
+    await click("Request library access");
+    await page.getByText(/approve-library OWNER_FILE/).waitFor();
+    const code = (await page.locator("#message").innerText()).match(
+      /OWNER_FILE (\w+)/,
+    )[1];
+    command(["approve-library", owner, code]);
+    await click("Check approval");
+    await click("Search project");
+
+    await click("Browse sources");
+    await page.locator("#hits button").first().click();
+    await click("Select passage");
+    const lines = page.getByLabel("Line range");
+    await lines.fill("2-3");
+    await lines.press("Enter");
+    const selected = () =>
+      page
+        .locator("#pick-text")
+        .evaluate((f) => f.value.slice(f.selectionStart, f.selectionEnd));
+    assert.equal(await selected(), "Åsa 𝄞\n\n");
+    await lines.fill("3-8");
+    await click("Select lines");
+    await page.getByText(/Enter a line or range/).waitFor();
+    assert.equal(await selected(), "Åsa 𝄞\n\n");
+    await lines.fill("2-3");
+    await click("Select lines");
+    await click("Use selection");
+    await click("Copy reference");
+    const ref = await page.locator("#reference").inputValue();
+    const result = JSON.parse(command(["passage", owner], ref));
+    assert.equal(result.locator.versionId, receipt.versionId);
+    assert.equal(result.before, "head\r\n");
+    assert.equal(result.quote, "Åsa 𝄞\r\n\n");
+    assert.equal(result.after, "end");
+    await click("Select passage");
+    assert.equal(await lines.inputValue(), "");
+    await lines.fill("4");
+    await lines.press("Enter");
+    assert.equal(await selected(), "end");
+    await page.keyboard.press("Escape");
+    assert.equal(
+      await page.locator("#original mark").textContent(),
+      result.quote,
+    );
+    assert.deepEqual(errors, []);
+  },
+);

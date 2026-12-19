@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { findRange, originalRange } from "./passage-picker.js";
+import { findRange, originalRange, lineRange } from "./passage-picker.js";
 
 test("range offsets preserve the exact line endings and repeated occurrence", () => {
   const text = "Å\r\n𝄞\rÅ\r\n𝄞";
@@ -51,4 +51,27 @@ test("find wraps around a selection without changing original offsets", () => {
   });
   assert.equal(findRange(displayed, "åsa", 0, 3, false), undefined);
   assert.equal(findRange(displayed, "", 0, 3, true), undefined);
+});
+
+test("numbered ranges include each original LF and never add a trailing line", () => {
+  const text = "Å\r\n\n𝄞\rX\n";
+  assert.deepEqual(lineRange(text, "1"), { start: 0, end: 3 });
+  assert.deepEqual(lineRange(text, " 2-3 "), { start: 3, end: text.length });
+  assert.deepEqual(lineRange(text, "2"), { start: 3, end: 4 });
+  assert.deepEqual(lineRange("one\ntwo", "2"), { start: 4, end: 7 });
+  for (const invalid of [
+    "",
+    "0",
+    "4",
+    "1-4",
+    "3-2",
+    "2-",
+    "2.5",
+    "00",
+    "1e1",
+    "1–2",
+  ]) {
+    assert.equal(lineRange(text, invalid), undefined);
+  }
+  assert.equal(lineRange("", "1"), undefined);
 });

@@ -45,6 +45,31 @@ export function findRange(text, phrase, start, end, backwards) {
   return index < 0 ? undefined : { start: index, wrapped };
 }
 
+// Use the original LF boundaries from the text reader. The textarea
+// normalizes CRLF and lone CR, so its displayed lines can differ.
+/** @param {string} text @param {string} input */
+export function lineRange(text, input) {
+  const match = /^([1-9]\d{0,4})(?:-([1-9]\d{0,4}))?$/.exec(input.trim());
+  if (!match) {
+    return undefined;
+  }
+  const first = Number(match[1]);
+  const last = Number(match[2] ?? match[1]);
+  let start = 0;
+  let offset = 0;
+  for (let line = 1; line <= last && offset < text.length; line++) {
+    if (line === first) {
+      start = offset;
+    }
+    const lf = text.indexOf("\n", offset);
+    offset = lf < 0 ? text.length : lf + 1;
+    if (line === last && first <= last) {
+      return { start, end: offset };
+    }
+  }
+  return undefined;
+}
+
 export class PassagePicker {
   /** @type {AbortController|undefined} */ events;
   constructor() {
@@ -67,6 +92,7 @@ export class PassagePicker {
     const options = { signal: this.events.signal };
     this.field.value = text;
     this.bindFind(options);
+    this.bindLines(text, options);
     this.dialog.addEventListener(
       "close",
       () => {
@@ -97,6 +123,41 @@ export class PassagePicker {
     );
     this.dialog.showModal();
     this.select(displayOffset(text, start), displayOffset(text, end));
+  }
+
+  /** @param {string} text @param {{signal:AbortSignal}} options */
+  bindLines(text, options) {
+    const field = input("pick-lines");
+    const status = element("pick-status");
+    const choose = () => {
+      const range = lineRange(text, field.value);
+      element("pick-error").textContent = "";
+      if (!range) {
+        status.textContent =
+          "Enter a line or range in this original, such as 3 or 3-7.";
+        field.focus();
+        return;
+      }
+      status.textContent =
+        "Selected original lines " +
+        field.value.trim() +
+        " including line endings.";
+      this.select(
+        displayOffset(text, range.start),
+        displayOffset(text, range.end),
+      );
+    };
+    element("pick-select-lines").addEventListener("click", choose, options);
+    field.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key === "Enter" && !event.isComposing) {
+          event.preventDefault();
+          choose();
+        }
+      },
+      options,
+    );
   }
 
   /** @param {{signal:AbortSignal}} options */
@@ -203,6 +264,7 @@ export class PassagePicker {
     this.dialog.close();
     this.field.value = "";
     input("pick-find").value = "";
+    input("pick-lines").value = "";
     element("pick-status").textContent = "";
     element("pick-error").textContent = "";
   }
