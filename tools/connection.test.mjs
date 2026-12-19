@@ -236,7 +236,26 @@ test(
       await page.locator("#selected-text p").textContent(),
       /<img src=x>/,
     );
-    const divider = page.getByRole("separator");
+    const split = page.getByRole("separator", { name: "Pinned pane width" });
+    const pinned = page.locator("#fixed");
+    const start = await pinned.boundingBox();
+    await split.press("ArrowRight");
+    assert.ok((await pinned.boundingBox()).width > start.width);
+    assert.equal(await split.getAttribute("aria-valuenow"), "55");
+    await split.press("Home");
+    assert.equal(
+      await split.getAttribute("aria-valuenow"),
+      await split.getAttribute("aria-valuemin"),
+    );
+    await split.press("End");
+    assert.equal(
+      await split.getAttribute("aria-valuenow"),
+      await split.getAttribute("aria-valuemax"),
+    );
+    await split.press("Enter");
+    assert.equal((await pinned.boundingBox()).width, start.width);
+
+    const divider = page.getByRole("separator", { name: "Note list width" });
     await divider.focus();
     await press("ArrowRight");
     assert.equal(await divider.getAttribute("aria-valuenow"), "344");
@@ -254,6 +273,7 @@ test(
       .waitFor();
     await page.setViewportSize({ width: 680, height: 400 });
     await page.emulateMedia({ colorScheme: "dark" });
+    assert.ok(await split.isHidden());
     await press("ArrowDown");
     await press("Enter");
     assert.ok(await focus("#selected-text"));

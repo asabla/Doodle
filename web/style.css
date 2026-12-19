@@ -257,7 +257,8 @@ article:focus-visible {
 #more {
   margin: 8px 12px;
 }
-#divider {
+#divider,
+#split {
   cursor: col-resize;
   touch-action: none;
   background: linear-gradient(
@@ -268,7 +269,8 @@ article:focus-visible {
   );
   position: relative;
 }
-#divider:after {
+#divider:after,
+#split:after {
   position: absolute;
   top: 45%;
   left: 2px;
@@ -279,7 +281,9 @@ article:focus-visible {
   content: "";
 }
 #divider:hover,
-#divider:focus-visible {
+#divider:focus-visible,
+#split:hover,
+#split:focus-visible {
   background: var(--tint);
 }
 #readers {
@@ -294,9 +298,24 @@ article:focus-visible {
   min-width: 0;
   min-height: 0;
 }
-#comparison,
-#fixed {
-  border-right: 1px solid var(--line);
+#split {
+  display: none;
+  flex: 0 0 7px;
+}
+@media (width > 1080px) {
+  #readers:has(#fixed:not([hidden]), #comparison:not([hidden])) {
+    #split {
+      display: block;
+    }
+    #fixed,
+    #comparison {
+      flex-grow: var(--pinned-share, 50);
+    }
+    #current,
+    #inspection {
+      flex-grow: calc(100 - var(--pinned-share, 50));
+    }
+  }
 }
 #comparison .bar,
 #fixed .bar {
@@ -382,7 +401,6 @@ dialog form {
   }
   #comparison,
   #fixed {
-    border-right: 0;
     border-bottom: 1px solid var(--line);
   }
   kbd {

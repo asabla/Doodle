@@ -137,6 +137,7 @@ class Reader {
       observer.disconnect();
     });
     divider(options);
+    comparisonDivider(options);
     commands(options);
   }
 
@@ -498,6 +499,80 @@ function divider(options) {
   window.addEventListener(
     "resize",
     () => resize(Number(grip.getAttribute("aria-valuenow"))),
+    options,
+  );
+}
+
+/** @param {{signal:AbortSignal}} options */
+function comparisonDivider(options) {
+  const grip = element("split");
+  const panes = element("readers");
+  let preferred = 50;
+  let share = 50;
+  const available = () => panes.clientWidth - grip.offsetWidth;
+
+  // Keep the preferred ratio when a temporary window size limits either pane.
+  const layout = () => {
+    const width = available();
+    if (width <= 0) {
+      return;
+    }
+    const min = Math.min(50, Math.max(30, Math.ceil((280 / width) * 100)));
+    share = Math.max(min, Math.min(100 - min, preferred));
+    panes.style.setProperty("--pinned-share", String(share));
+    grip.setAttribute("aria-valuemin", String(min));
+    grip.setAttribute("aria-valuemax", String(100 - min));
+    grip.setAttribute("aria-valuenow", String(share));
+    grip.setAttribute("aria-valuetext", share + "% pinned");
+  };
+  const observer = new ResizeObserver(layout);
+  observer.observe(panes);
+  observer.observe(grip);
+  options.signal.addEventListener("abort", () => observer.disconnect());
+  layout();
+
+  grip.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (event.button === 0) {
+        grip.setPointerCapture(event.pointerId);
+      }
+    },
+    options,
+  );
+  grip.addEventListener(
+    "pointermove",
+    (event) => {
+      if (!grip.hasPointerCapture(event.pointerId) || available() <= 0) {
+        return;
+      }
+      const x =
+        event.clientX -
+        panes.getBoundingClientRect().left -
+        grip.offsetWidth / 2;
+      preferred = Math.round((x / available()) * 100);
+      layout();
+      preferred = share;
+    },
+    options,
+  );
+  grip.addEventListener(
+    "keydown",
+    (event) => {
+      const next = new Map([
+        ["ArrowLeft", share - 5],
+        ["ArrowRight", share + 5],
+        ["Home", 0],
+        ["End", 100],
+        ["Enter", 50],
+      ]).get(event.key);
+      if (next !== undefined) {
+        event.preventDefault();
+        preferred = next;
+        layout();
+        preferred = share;
+      }
+    },
     options,
   );
 }
