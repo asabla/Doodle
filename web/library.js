@@ -1,3 +1,4 @@
+import { readSearch, saveSearch } from "./search-file.js";
 import { PassagePicker } from "./passage-picker.js";
 import { element, input, showView } from "./reader.js";
 
@@ -325,6 +326,7 @@ class Library {
       options,
     );
     this.reset();
+    this.bindSearchFiles(options);
     element("explore").addEventListener(
       "click",
       () => {
@@ -442,6 +444,74 @@ class Library {
     });
   }
 
+  /** @param {{signal:AbortSignal}} options */
+  bindSearchFiles(options) {
+    const file = input("search-file");
+    const kind = element("kind");
+    const status = element("search-file-status");
+    if (!(kind instanceof HTMLSelectElement)) {
+      throw new Error("Missing search filter");
+    }
+    button("save-search").addEventListener(
+      "click",
+      () => {
+        this.cancelRestore();
+        try {
+          saveSearch(
+            this.project,
+            input("phrase").value,
+            kind.value,
+            input("history").checked,
+          );
+        } catch {
+          status.textContent = "Cannot save. Check the phrase and filters.";
+        }
+      },
+      options,
+    );
+    button("open-search").addEventListener(
+      "click",
+      () => file.click(),
+      options,
+    );
+    file.addEventListener(
+      "change",
+      () => {
+        const selected = file.files?.[0];
+        file.value = "";
+        if (!selected) {
+          return;
+        }
+        this.cancelRestore();
+        this.opening = new AbortController();
+        const { signal } = this.opening;
+        readSearch(selected, this.project)
+          .then((query) => {
+            if (signal.aborted) {
+              return;
+            }
+            this.reset();
+            input("phrase").value = query.phrase;
+            kind.value = query.kind;
+            input("history").checked = query.history;
+            status.textContent = "Review the search and press Enter to run it.";
+            input("phrase").focus();
+          })
+          .catch(() => {
+            if (!signal.aborted) {
+              status.textContent =
+                "Cannot open this search. Check the file and project.";
+            }
+          });
+      },
+      options,
+    );
+    options.signal.addEventListener("abort", () => {
+      element("search-files").removeAttribute("open");
+      file.value = "";
+    });
+  }
+
   /** @param {HTMLFormElement} form */
   bindComparison(form) {
     const field = input("comparison-file");
@@ -474,6 +544,7 @@ class Library {
 
   cancelRestore() {
     this.opening?.abort();
+    element("search-file-status").textContent = "";
     element("comparison-status").textContent = "";
   }
 

@@ -425,3 +425,88 @@ test(
     assert.deepEqual(errors, []);
   },
 );
+
+test(
+  "reopen search criteria, review them and rerun against the current project",
+  { timeout: 45000 },
+  async (t) => {
+    const { browser, owner, url, command } = await browserProject(t, []);
+    const projectId = JSON.parse(command(["status", owner])).id;
+    command(["note", owner, projectId, "first"], "Åland · private log");
+    const page = await browser.newPage();
+    page.setDefaultTimeout(5000);
+    const click = (name) =>
+      page.getByRole("button", { name, exact: true }).click();
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(url);
+    await click("Request library access");
+    await page.getByText(/approve-library OWNER_FILE/).waitFor();
+    const code = (await page.locator("#message").innerText()).match(
+      /OWNER_FILE (\w+)/,
+    )[1];
+    command(["approve-library", owner, code]);
+    await click("Check approval");
+    await click("Search project");
+    const phrase = page.getByLabel("Exact phrase");
+    const kind = page.getByLabel("Search in", { exact: true });
+    const history = page.getByLabel("Earlier versions");
+    await phrase.fill("Åland");
+    await kind.selectOption("note");
+    await history.check();
+    await phrase.press("Enter");
+    await page.getByText("1 matching document", { exact: true }).waitFor();
+    await page.getByText("Saved searches", { exact: true }).click();
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      click("Save search"),
+    ]);
+    const buffer = readFileSync(await download.path());
+    const saved = JSON.parse(buffer.toString("utf8"));
+    assert.deepEqual(saved, {
+      search: 1,
+      projectId,
+      phrase: "Åland",
+      kind: "note",
+      history: true,
+    });
+    command(["note", owner, projectId, "second"], "Åland · update");
+    await phrase.fill("private");
+    await kind.selectOption("");
+    await history.uncheck();
+    await phrase.press("Enter");
+    await page.locator("#hits button").click();
+    const preview = await page.locator("#original").innerText();
+    const open = async (data) => {
+      const [chooser] = await Promise.all([
+        page.waitForEvent("filechooser"),
+        click("Open search"),
+      ]);
+      await chooser.setFiles({
+        name: "query.json",
+        mimeType: "application/json",
+        buffer: data,
+      });
+    };
+    await open(
+      Buffer.from(JSON.stringify({ ...saved, projectId: "unrelated" })),
+    );
+    await page.getByText(/Cannot open this search/).waitFor();
+    assert.equal(await phrase.inputValue(), "private");
+    assert.equal(await page.locator("#original").innerText(), preview);
+    await open(buffer);
+    await page.getByText(/Review the search/).waitFor();
+    assert.equal(await phrase.inputValue(), "Åland");
+    assert.equal(await kind.inputValue(), "note");
+    assert.ok(await history.isChecked());
+    assert.equal(await page.locator("#hits button").count(), 0);
+    assert.equal(await page.locator("#search-file").inputValue(), "");
+    await phrase.press("Enter");
+    await page.getByText("2 matching documents", { exact: true }).waitFor();
+    command(["revoke", owner]);
+    await phrase.press("Enter");
+    await page.getByText(/access ended/i).waitFor();
+    assert.equal(await phrase.inputValue(), "");
+    assert.deepEqual(errors, []);
+  },
+);

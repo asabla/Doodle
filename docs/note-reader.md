@@ -58,6 +58,12 @@ Use **Go to pinned passage** to return to its highlight. **Copy pinned reference
 
 **Notes** restores any pinned note. Return to search to resume the comparison. **Unpin passage** clears the pinned source. Closing the reader or losing access clears both panes.
 
+## Reuse a project search
+
+To keep criteria outside the session, open **Saved searches** and select **Save search** to download `doodle-search.json`. The file contains the project ID, exact phrase, material type and earlier versions setting in plain text. Keep it private. It contains no results, cursor or credentials. Closing the reader leaves the file on disk.
+
+Choose **Open search** in the same project and select the unmodified file. This replaces the current query and clears the preview. Review the fields and press Enter in **Exact phrase** to search the current project from the first page. A file from another project leaves the current query and preview intact.
+
 ## Reopen a comparison
 
 With both selections visible, choose **Save comparison**. Keep the downloaded `doodle-comparison.json` file private. It contains project, source and version IDs, digests and byte ranges. It contains no source text, search terms or access token. Saving is explicit. Closing the reader leaves the downloaded file on disk.

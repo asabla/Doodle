@@ -541,12 +541,27 @@ dialog form {
   accent-color: var(--accent);
   vertical-align: middle;
 }
-#query button {
+#query button[type="submit"] {
   background: var(--accent);
   color: var(--paper);
 }
 #query button:hover {
   filter: brightness(0.92);
+}
+#search-files {
+  margin-top: 8px;
+  font-size: 13px;
+}
+#search-files summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+}
+#search-files p:not(:empty) {
+  margin: 6px 0;
+}
+#search-files button {
+  margin-bottom: 4px;
 }
 #summary,
 #gaps {
