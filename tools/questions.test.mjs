@@ -52,10 +52,23 @@ test(
     await rows.first().press("Enter");
     await click("Defer");
     await field.fill("Awaiting the bridge log");
+    assert.equal(await desk.evaluate((node) => node.tagName), "MAIN");
+    assert.ok(await page.locator("#close").isDisabled());
+    await click("Notes");
+    assert.ok(await desk.isHidden());
+    await page.keyboard.press("Control+k");
+    await page.locator("#find").fill("Questions");
+    await page.locator("#find").press("Enter");
+    assert.equal(await field.inputValue(), "Awaiting the bridge log");
+    assert.equal(
+      await page.evaluate(() => document.activeElement.id),
+      "q-text",
+    );
     await field.press("Escape");
     assert.ok(await desk.isVisible());
     await click("Confirm · Defer");
     await count("Saved · deferred · Revision 2");
+    assert.ok(await page.locator("#close").isEnabled());
     const state = page.getByLabel("Question status");
     await state.selectOption("deferred");
     await count("1–1 of 1");
@@ -137,7 +150,7 @@ test(
     await count("1–1 of 1");
     await rows.first().click();
     await count("Who signed the log?");
-    await click("Back to notes");
+    await click("Notes");
     await click("Questions");
     await rows.first().click();
     await rows.filter({ hasText: "Who signed" }).first().click();
@@ -149,6 +162,14 @@ test(
     await rows.first().click();
     await click("View history");
     await count("Revisions 5–1 of 5");
+    await click("Notes");
+    await click("Questions");
+    await count("Revisions 5–1 of 5");
+    await page.locator("#q-meta summary").click();
+    assert.match(
+      await page.locator("#q-meta").textContent(),
+      new RegExp(first.id),
+    );
     const log = page.locator("#q-revisions li");
     assert.match(await log.nth(1).innerText(), /reopened/);
     assert.match(await log.nth(2).innerText(), /Time verified/);
@@ -162,7 +183,7 @@ test(
         text: "Revised in CLI " + n,
       });
     }
-    await click("Search");
+    await click("Refresh queue");
     await rows.first().click();
     await click("View history");
     await count("Revisions 13–4 of 13");

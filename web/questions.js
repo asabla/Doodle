@@ -1,5 +1,5 @@
 import { enableFilters } from "./question-filters.js";
-import { element, input } from "./reader.js";
+import { element, input, showView } from "./reader.js";
 import { array, record, text, integer } from "./board.js";
 
 /** @typedef {{signal:AbortSignal,close:(reason:string)=>void}} Session */
@@ -49,11 +49,9 @@ function value(id) {
 
 /** @param {string} token @param {string} projectId @param {Session} session */
 export function enableQuestions(token, projectId, session) {
-  const dialog = element("question-desk");
   const field = element("q-text");
   const form = element("q-filters");
   if (
-    !(dialog instanceof HTMLDialogElement) ||
     !(field instanceof HTMLTextAreaElement) ||
     !(form instanceof HTMLFormElement)
   ) {
@@ -63,22 +61,18 @@ export function enableQuestions(token, projectId, session) {
   const options = { signal: session.signal };
   enableFilters(projectId, session.signal, () => queue.load());
   const open = () => {
-    dialog.showModal();
-    queue.load();
-    input("q-filter").focus();
+    showView("questions-open");
+    if (!queue.editor.hidden) {
+      field.focus();
+    } else if (queue.current) {
+      element("q-heading").focus({ preventScroll: true });
+    } else {
+      input("q-filter").focus();
+    }
   };
   button("questions-open").hidden = false;
   button("questions-open").addEventListener("click", open, options);
-  button("q-back").addEventListener("click", () => dialog.close(), options);
-  dialog.addEventListener(
-    "cancel",
-    (event) => {
-      if (!queue.editor.hidden) {
-        event.preventDefault();
-      }
-    },
-    options,
-  );
+  button("q-refresh").addEventListener("click", () => queue.load(), options);
   form.addEventListener(
     "submit",
     (event) => {
@@ -127,10 +121,11 @@ export function enableQuestions(token, projectId, session) {
     queue.reset();
     queue.clearPage();
     form.reset();
-    dialog.close();
+    element("question-desk").hidden = true;
     button("questions-open").hidden = true;
   });
   form.reset();
+  queue.load();
   open();
 }
 
@@ -332,8 +327,12 @@ class Queue {
     item.setAttribute("aria-current", "true");
     this.message.textContent = "";
     element("q-current").hidden = false;
-    element("q-meta").textContent =
-      row.state + " · Revision " + row.revision + " · " + row.id;
+    element("q-meta").textContent = row.state + " · Revision " + row.revision;
+    const id = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = "Question ID";
+    id.append(summary, row.id);
+    element("q-meta").append(id);
     element("q-heading").textContent = row.text;
     element("q-reason").textContent = row.reason
       ? "Reason · " + row.reason
@@ -455,7 +454,11 @@ class Queue {
     this.message.textContent = "";
     element("q-actions").hidden = true;
     element("q-browser").inert = true;
-    button("q-back").disabled = true;
+    button("close").disabled = true;
+    button("questions-open").setAttribute(
+      "aria-description",
+      "Draft in this tab",
+    );
     this.editor.hidden = false;
     this.field.value = operation === "edit" ? (this.current?.text ?? "") : "";
     element("q-label").textContent = state ? "Reason (optional)" : "Question";
@@ -475,7 +478,8 @@ class Queue {
     element("q-actions").hidden = false;
     element("q-browser").inert = false;
     button("q-discard").textContent = "Cancel";
-    button("q-back").disabled =
+    button("questions-open").removeAttribute("aria-description");
+    button("close").disabled =
       button("q-discard").disabled =
       button("q-save").disabled =
         false;

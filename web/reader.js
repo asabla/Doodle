@@ -66,6 +66,7 @@ export function showView(view) {
   }
   element("desk").hidden = view !== "back" && view !== "explore";
   element("studio").hidden = view !== "boards";
+  element("question-desk").hidden = view !== "questions-open";
   element("refresh").hidden = view !== "back";
   element("commands").hidden = view === "boards";
 }
@@ -585,6 +586,10 @@ function populate(dialog, query) {
   choices.replaceChildren();
   for (const [id, title] of new Map([
     ["boards", "Canvases"],
+    ["questions-open", "Questions"],
+    ["q-filter", "Filter questions"],
+    ["q-new", "New question"],
+    ["q-refresh", "Refresh queue"],
     ["place-note", "Place note"],
     ["place-passage", "Place passage"],
     ["explore", "Search project"],
@@ -609,7 +614,7 @@ function populate(dialog, query) {
   ])) {
     const control = element(id);
     if (
-      control.closest("[hidden]") ||
+      control.closest("[hidden], [inert], :disabled") ||
       !title.toLowerCase().includes(query.trim().toLowerCase())
     ) {
       continue;
