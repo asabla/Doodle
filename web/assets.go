@@ -24,6 +24,7 @@ func Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /canvas.css", asset("canvas.css", "text/css; charset=utf-8"))
 	mux.HandleFunc("GET /passage-picker.js", asset("passage-picker.js", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET /search-file.js", asset("search-file.js", "text/javascript; charset=utf-8"))
+	mux.HandleFunc("GET /source-list.js", asset("source-list.js", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET /library.js", asset("library.js", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET /reader.js", asset("reader.js", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET /status.js", asset("status.js", "text/javascript; charset=utf-8"))

@@ -1,3 +1,4 @@
+import { sourceMode, sourcePage, sourceRow } from "./source-list.js";
 import { readSearch, saveSearch } from "./search-file.js";
 import { PassagePicker } from "./passage-picker.js";
 import { element, input, showView } from "./reader.js";
@@ -369,6 +370,8 @@ class Library {
   /** @type {AbortController|undefined} */ opening;
   /** @type {AbortController|undefined} */ pending;
   /** @type {Awaited<ReturnType<typeof verify>>|undefined} */ source;
+  browsing = false;
+  otherQuery = "";
   cursors = [""];
   index = 0;
   position = 0;
@@ -403,6 +406,7 @@ class Library {
     );
     this.reset();
     this.bindSearchFiles(options);
+    this.bindSources(options);
     element("explore").addEventListener(
       "click",
       () => {
@@ -462,6 +466,7 @@ class Library {
           this.picker.open(source.text, this.start, this.end, (start, end) => {
             if (this.source === source) {
               this.present(source, start, end);
+              button("adjust-passage").focus();
             }
           });
         }
@@ -517,6 +522,34 @@ class Library {
       element("explore").hidden = true;
       element("original").replaceChildren();
       element("summary").textContent = "";
+    });
+  }
+
+  /** @param {{signal:AbortSignal}} options */
+  bindSources(options) {
+    button("browse").addEventListener(
+      "click",
+      () => {
+        const field = input("phrase");
+        [field.value, this.otherQuery] = [this.otherQuery, field.value];
+        this.browsing = !this.browsing;
+        sourceMode(this.browsing);
+        this.reset();
+        field.focus();
+        if (this.browsing) {
+          this.search(0);
+        }
+      },
+      options,
+    );
+    button("browse-select").addEventListener(
+      "click",
+      () => button("adjust-passage").click(),
+      options,
+    );
+    options.signal.addEventListener("abort", () => {
+      this.otherQuery = "";
+      sourceMode(false);
     });
   }
 
@@ -656,6 +689,9 @@ class Library {
         this.resolve(pair.current, signal),
       ]);
       signal.throwIfAborted();
+      this.browsing = false;
+      this.otherQuery = "";
+      sourceMode(false);
       this.reset();
       form.reset();
       this.pinned.set(left.locator, left.origin);
@@ -727,8 +763,12 @@ class Library {
     this.cursors = [""];
     this.index = 0;
     element("results").scrollTop = 0;
-    element("summary").textContent = "Search uses exact, case-sensitive text.";
-    element("coverage").textContent = "Project search";
+    element("summary").textContent = this.browsing
+      ? "Filter by exact, case-sensitive file name."
+      : "Search uses exact, case-sensitive text.";
+    element("coverage").textContent = this.browsing
+      ? "Source inventory"
+      : "Project search";
     element("hits").replaceChildren();
     element("pages").hidden = true;
     element("range").textContent = "";
@@ -749,6 +789,7 @@ class Library {
     this.source = undefined;
     this.selection = undefined;
     this.citation.clear();
+    element("browse-select").hidden = true;
     element("material").textContent = "Preview";
     element("original").textContent = message;
     element("original").scrollTop = 0;
@@ -795,8 +836,11 @@ class Library {
       return;
     }
     const summary = element("summary");
-    if (!phrase.trim() || encoder.encode(phrase).length > 1024) {
-      summary.textContent = "Enter a phrase of up to 1,024 UTF-8 bytes.";
+    if (
+      (!this.browsing || phrase !== "") &&
+      (!phrase.trim() || encoder.encode(phrase).length > 1024)
+    ) {
+      summary.textContent = "Enter up to 1,024 UTF-8 bytes of visible text.";
       return;
     }
     this.pending?.abort();
@@ -807,18 +851,26 @@ class Library {
     element("hits").replaceChildren();
     element("gaps").hidden = element("pages").hidden = true;
     element("coverage").textContent = "Searching…";
-    const body = {
+    const options = {
       projectId: this.project,
-      kind: kind.value,
-      phrase,
       history: input("history").checked,
       cursor,
       limit: pageSize,
-      rebuild: false,
     };
-    this.request("search", body, signal)
+    const body = this.browsing
+      ? { ...options, name: phrase }
+      : { ...options, kind: kind.value, phrase, rebuild: false };
+    this.request(this.browsing ? "sources" : "search", body, signal)
       .then((data) => {
-        if (!signal.aborted) {
+        if (signal.aborted) {
+          return;
+        }
+        if (this.browsing) {
+          this.renderSources(
+            sourcePage(data, this.project, index, pageSize),
+            index,
+          );
+        } else {
           this.render(parsePage(data, this.project), index, phrase);
         }
       })
@@ -836,13 +888,6 @@ class Library {
 
   /** @param {ReturnType<typeof parsePage>} page @param {number} index @param {string} phrase */
   render(page, index, phrase) {
-    const paging = this.index !== index;
-    this.index = index;
-    this.cursors.length = index + 1;
-    if (page.next) {
-      this.cursors.push(page.next);
-    }
-    const first = index * pageSize;
     element("summary").textContent =
       page.total +
       (page.total === 1 ? " matching document" : " matching documents");
@@ -858,16 +903,11 @@ class Library {
         return li;
       }),
     );
-    element("pages").hidden = !index && !page.next;
-    button("previous-page").disabled = !index;
-    button("next-page").disabled = !page.next;
-    element("range").textContent = first + 1 + "–" + (first + page.hits.length);
     this.clear(
       page.hits.length
         ? "Select a result to inspect it."
         : "No matches in the indexed material.",
     );
-    const hits = element("hits");
     for (const hit of page.hits) {
       const row = document.createElement("button");
       const name = document.createElement("strong");
@@ -881,20 +921,98 @@ class Library {
       if (hit.locator && hit.locator.startByte > 64) {
         excerpt.prepend("…");
       }
-      row.type = "button";
-      row.tabIndex = hits.childElementCount ? -1 : 0;
       row.append(name, excerpt);
-      row.addEventListener("click", () => {
-        hits.querySelector("[aria-current]")?.removeAttribute("aria-current");
-        row.setAttribute("aria-current", "true");
-        this.open(hit, phrase);
-      });
-      hits.append(row);
+      this.addResult(row, () => this.open(hit, phrase));
     }
+    this.finishPage(index, page.next);
+  }
+
+  /** @param {ReturnType<typeof sourcePage>} page @param {number} index */
+  renderSources(page, index) {
+    element("summary").textContent =
+      page.total + (page.total === 1 ? " original" : " originals");
+    element("coverage").textContent = "Source inventory · Newest first";
+    this.clear(
+      page.items.length
+        ? "Select a file to read its original text."
+        : "No originals found. Check the name filter or import files from the CLI.",
+    );
+    for (const item of page.items) {
+      this.addResult(sourceRow(item), () => this.openOriginal(item.locator));
+    }
+    this.finishPage(index, page.next);
+  }
+
+  /** @param {HTMLButtonElement} row @param {()=>void} open */
+  addResult(row, open) {
+    const hits = element("hits");
+    row.type = "button";
+    row.tabIndex = hits.childElementCount ? -1 : 0;
+    row.addEventListener("click", () => {
+      hits.querySelector("[aria-current]")?.removeAttribute("aria-current");
+      row.setAttribute("aria-current", "true");
+      open();
+    });
+    hits.append(row);
+  }
+
+  /** @param {number} index @param {string} next */
+  finishPage(index, next) {
+    const hits = element("hits");
+    const paging = this.index !== index;
+    this.index = index;
+    this.cursors.length = index + 1;
+    if (next) {
+      this.cursors.push(next);
+    }
+    const first = index * pageSize;
+    element("pages").hidden = !index && !next;
+    button("previous-page").disabled = !index;
+    button("next-page").disabled = !next;
+    element("range").textContent =
+      first + 1 + "–" + (first + hits.childElementCount);
     element("results").scrollTop = 0;
     if (paging && !element("search-panel").hidden) {
       hits.querySelector("button")?.focus();
     }
+  }
+
+  /** @param {Locator} locator */
+  openOriginal(locator) {
+    this.pending?.abort();
+    this.clear("Verifying original…");
+    if (locator.endByte === 0 || locator.endByte > 1024 * 1024) {
+      element("original").textContent =
+        locator.endByte === 0
+          ? "This file is empty."
+          : "This file exceeds the 1 MiB text reader limit.";
+      return;
+    }
+    this.pending = new AbortController();
+    const { signal } = this.pending;
+    this.resolve(locator, signal)
+      .then((source) => {
+        if (signal.aborted) {
+          return;
+        }
+        if (source.phrase !== source.text) {
+          throw new Error("Incomplete original");
+        }
+        // The full range verifies the file. Only a deliberate selection is a reference.
+        this.source = { ...source, positions: [], phrase: "" };
+        this.start = this.end = this.position = 0;
+        this.citation.identify(locator, source.origin);
+        element("material").textContent = "Original";
+        renderOriginal(element("original"), this.source, 0, 0);
+        element("browse-select").hidden = false;
+      })
+      .catch(() => {
+        if (!signal.aborted) {
+          this.clear(
+            "Cannot open this original. The file may be unavailable, unsupported or no longer verifiable.",
+          );
+        }
+      });
   }
 
   /** @param {Hit} hit @param {string} phrase */
@@ -958,7 +1076,8 @@ class Library {
       position + 1 + " of " + source.positions.length;
     const custom =
       start !== source.positions[position] || quote !== source.phrase;
-    button("match").hidden = !custom;
+    button("match").hidden = !custom || !source.positions.length;
+    element("browse-select").hidden = true;
     element("material").textContent = custom ? "Selected passage" : "Original";
     element("citation").hidden = false;
     element("occurrences").hidden = source.positions.length < 2;
@@ -991,7 +1110,11 @@ function renderOriginal(article, source, start, end) {
   const passage = document.createElement("p");
   const mark = document.createElement("mark");
   mark.textContent = quote;
-  passage.append(before, mark, source.text.slice(end));
+  if (quote) {
+    passage.append(before, mark, source.text.slice(end));
+  } else {
+    passage.textContent = source.text;
+  }
   article.replaceChildren(heading, details, passage);
   reveal(article);
 }
@@ -1033,14 +1156,19 @@ class Citation {
   }
 
   /** @param {Locator} locator @param {string} origin */
-  set(locator, origin) {
-    this.clear();
+  identify(locator, origin) {
     const name = document.createElement("bdi");
     name.textContent = origin;
     name.title = origin;
     const version = document.createElement("span");
     version.textContent = "Version " + locator.versionId;
     this.identity.replaceChildren(name, version);
+  }
+
+  /** @param {Locator} locator @param {string} origin */
+  set(locator, origin) {
+    this.clear();
+    this.identify(locator, origin);
     this.locator = locator;
     this.bytes.textContent =
       "Bytes " + locator.startByte + "–" + (locator.endByte - 1);

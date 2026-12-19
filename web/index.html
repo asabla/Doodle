@@ -152,7 +152,7 @@
               aria-label="Exact phrase"
               placeholder="Exact phrase"
             />
-            <button type="submit">Search</button>
+            <button type="submit" id="run-search">Search</button>
           </div>
           <div class="query-line">
             <select id="kind" aria-label="Search in">
@@ -165,16 +165,19 @@
               ><input id="history" type="checkbox" /> Earlier versions</label
             >
           </div>
-          <details id="search-files">
-            <summary>Saved searches</summary>
-            <p>
-              The file contains your exact phrase, filters and project ID. Keep
-              it private.
-            </p>
-            <button type="button" id="save-search">Save search</button>
-            <button type="button" id="open-search">Open search</button>
-            <p role="status" id="search-file-status"></p>
-          </details>
+          <div class="query-line" id="search-tools">
+            <button type="button" id="browse">Browse sources</button>
+            <details id="search-files">
+              <summary>Saved searches</summary>
+              <p>
+                The file contains your exact phrase, filters and project ID.
+                Keep it private.
+              </p>
+              <button type="button" id="save-search">Save search</button>
+              <button type="button" id="open-search">Open search</button>
+              <p role="status" id="search-file-status"></p>
+            </details>
+          </div>
         </form>
         <input id="search-file" type="file" accept=".json" hidden />
         <div id="results">
@@ -273,6 +276,9 @@
         <section id="inspection" aria-label="Search reader" hidden>
           <div class="bar">
             <strong id="material" aria-live="polite">Preview</strong>
+            <button type="button" id="browse-select" hidden>
+              Select passage
+            </button>
             <div id="occurrences" hidden>
               <button
                 type="button"

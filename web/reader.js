@@ -708,7 +708,12 @@ function populate(dialog, query) {
     ["place-passage", "Place passage"],
     ["explore", "Search project"],
     ["back", "Notes"],
-    ["phrase", "Focus exact phrase"],
+    [
+      "phrase",
+      input("phrase").required ? "Focus exact phrase" : "Filter file names",
+    ],
+    ["browse", element("browse").textContent ?? "Browse sources"],
+    ["browse-select", "Select passage"],
     ["copy", "Copy reference"],
     ["adjust-passage", "Select passage"],
     ["open-comparison", "Open comparison"],
