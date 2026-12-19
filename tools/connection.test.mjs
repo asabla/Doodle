@@ -154,6 +154,8 @@ test(
       revision: 1,
       text: "Station " + i + "\n<img src=x> from the log",
     }));
+    notes[0].text += "\nEntry".repeat(100);
+    notes[149].text += "\nEntry".repeat(100);
     let revoked = false;
     await page.route("**/*", async (route) => {
       const request = route.request();
@@ -240,6 +242,8 @@ test(
     await divider.focus();
     await press("ArrowRight");
     assert.equal(await divider.getAttribute("aria-valuenow"), "344");
+    await checkReadingPositions(page, notes);
+    await divider.focus();
     await press("Control+k");
     await press("Escape");
     assert.ok(await focus("#divider"));
@@ -298,3 +302,35 @@ test(
     assert.deepEqual(errors, []);
   },
 );
+
+async function checkReadingPositions(page, notes) {
+  const panes = page.locator("#fixed article, #current article");
+  const positions = () =>
+    panes.evaluateAll((nodes) => nodes.map((node) => node.scrollTop));
+  await panes.evaluateAll((nodes) => {
+    nodes[0].scrollTop = 320;
+    nodes[1].scrollTop = 640;
+  });
+  assert.deepEqual(await positions(), [320, 640]);
+
+  const refresh = async () => {
+    await page.getByRole("button", { name: "Refresh notes" }).click();
+    await page.getByText("150 loaded").waitFor();
+  };
+  await refresh();
+  assert.deepEqual(await positions(), [320, 640]);
+
+  notes[0].revision++;
+  notes[0].text = "Revised log\n" + notes[0].text;
+  await refresh();
+  assert.equal(await page.locator("#current h2").textContent(), "Revised log");
+  assert.deepEqual(await positions(), [320, 0]);
+
+  await page.locator("#current article").evaluate((node) => {
+    node.scrollTop = 480;
+  });
+  notes[149].revision++;
+  await refresh();
+  assert.match(await page.locator("#fixed small").textContent(), /Revision 2/);
+  assert.deepEqual(await positions(), [0, 480]);
+}
