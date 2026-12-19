@@ -56,7 +56,9 @@ Run `make library-browser` with the same Chrome or Chromium installation as `mak
 
 ## Select more than the search phrase
 
-Open a verified original and choose an occurrence. Choose **Select passage**. The read-only text starts with that occurrence selected. Drag over the text or use Shift with the arrow keys to select any complete passage, including line breaks. **Use selection** updates the highlight and byte range. **Cancel** or Escape keeps the prior selection.
+Drag across text in the current original and choose **Use selected text** above the reader. This works across a highlighted match and across lines. The gold highlight shows the passage that **Copy reference** will use. Selecting text in a heading, in source details or in the pinned pane does not change it.
+
+For keyboard selection, open a verified original and choose an occurrence. Choose **Select passage**. The read-only text starts with that occurrence selected. Drag over the text or use Shift with the arrow keys to select any complete passage, including line breaks. **Use selection** updates the highlight and byte range. **Cancel** or Escape keeps the prior selection.
 
 For a log or a code file, enter a line number or an inclusive range such as `3-7` in **Line range**. Press Enter to preview it. Choose **Use selection** to accept it. Line numbers start at 1. Each LF ends a line and belongs to that line. This preserves CRLF and blank lines. A lone CR or a visual wrap does not start another source line. A final LF creates no extra line.
 

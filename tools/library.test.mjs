@@ -7,6 +7,96 @@ import test from "node:test";
 import { browserProject } from "./browser-project.mjs";
 
 test(
+  "use text selected across the search highlight without losing the match",
+  { timeout: 45000 },
+  async (t) => {
+    const { browser, owner, url, command } = await browserProject(t, []);
+    const project = JSON.parse(command(["status", owner])).id;
+    const source = "head\r\nÅsa 𝄞\r\n\nend";
+    const receipt = JSON.parse(
+      command(["add", owner, project, "first", "-"], source),
+    ).entries[0].receipt;
+    const page = await browser.newPage({
+      viewport: { width: 1360, height: 800 },
+    });
+    page.setDefaultTimeout(5000);
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, "clipboard", { value: undefined }),
+    );
+    const click = (name) =>
+      page.getByRole("button", { name, exact: true }).click();
+    await page.goto(url);
+    await click("Request library access");
+    await page.getByText(/approve-library OWNER_FILE/).waitFor();
+    const code = (await page.locator("#message").innerText()).match(
+      /OWNER_FILE (\w+)/,
+    )[1];
+    command(["approve-library", owner, code]);
+    await click("Check approval");
+    await click("Search project");
+
+    const query = page.getByLabel("Exact phrase");
+    await query.fill("Åsa");
+    await query.press("Enter");
+    await page.locator("#hits button").first().click();
+    const paragraph = page.locator("#original p");
+    await page.locator("#original mark").waitFor();
+    const action = page.getByRole("button", { name: "Use selected text" });
+    await paragraph.evaluate((p) => {
+      // End inside the supplementary character, which cannot form a reference.
+      getSelection().setBaseAndExtent(p.firstChild, 0, p.lastChild, 2);
+    });
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(r)));
+    assert.ok(await action.isHidden());
+    await paragraph.evaluate((p) =>
+      getSelection().setBaseAndExtent(p.lastChild, 3, p.firstChild, 2),
+    );
+    await action.waitFor();
+    assert.equal(await page.locator("#original mark").textContent(), "Åsa");
+    await action.click();
+    assert.equal(
+      await page.locator("#original mark").textContent(),
+      "ad\r\nÅsa 𝄞",
+    );
+    await click("Copy reference");
+    const result = JSON.parse(
+      command(
+        ["passage", owner],
+        await page.locator("#reference").inputValue(),
+      ),
+    );
+    assert.equal(result.quote, "ad\r\nÅsa 𝄞");
+    assert.equal(result.before, "he");
+    assert.equal(result.locator.versionId, receipt.versionId);
+    await click("Reset to match");
+    assert.equal(await page.locator("#original mark").textContent(), "Åsa");
+    await click("Pin passage");
+    await page
+      .locator("#pinned-original p")
+      .evaluate((p) => getSelection().selectAllChildren(p));
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(r)));
+    assert.ok(await action.isHidden());
+    await paragraph.evaluate((p) => getSelection().selectAllChildren(p));
+    await action.waitFor();
+    await query.fill("end");
+    await action.waitFor({ state: "hidden" });
+    assert.ok(await page.locator("#copy").isHidden());
+    await click("Browse sources");
+    await page.locator("#hits button").first().click();
+    await paragraph.waitFor();
+    await paragraph.evaluate((p) =>
+      getSelection().setBaseAndExtent(p.firstChild, 6, p.firstChild, 9),
+    );
+    await action.click();
+    assert.equal(await page.locator("#original mark").textContent(), "Åsa");
+    assert.ok(await page.locator("#match").isHidden());
+    assert.deepEqual(errors, []);
+  },
+);
+
+test(
   "the browser and CLI resolve the same repeated passage",
   { timeout: 45000 },
   async (t) => {

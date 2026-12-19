@@ -663,6 +663,14 @@ dialog form {
   flex-wrap: wrap;
   padding: 7px 12px;
 }
+#use-highlight {
+  background: var(--accent);
+  color: var(--paper);
+  font-size: 13px;
+}
+#use-highlight:not([hidden]) + #material {
+  display: none;
+}
 #occurrences {
   flex-wrap: wrap;
 }
@@ -837,7 +845,7 @@ dialog form {
   overflow-wrap: anywhere;
 }
 /* Keep both source headings aligned with the unpin control. */
-#readers:has(#comparison:not([hidden])) #material {
+#readers:has(#comparison:not([hidden])) #use-highlight[hidden] + #material {
   display: flex;
   align-items: center;
   min-height: calc(1.5em + 14px);
