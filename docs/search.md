@@ -57,3 +57,16 @@ All fields are required. The name filter is a literal, case-sensitive part of th
 The reply contains `version` 1, `projectId`, `total`, `items` and an optional `next`. Each item has `sourceId`, `versionId`, `origin`, `capturedAt`, `size` in bytes, `sha256` and `earlier`. An origin longer than 1,024 bytes is omitted from display as an empty string. Listing reads metadata only. It does not open files, verify bytes or build a search index.
 
 Pass `next` unchanged as the cursor with the same project and filters. A new original, a source record change, a restart or an invalid cursor returns HTTP 409. Restart at the first page. Unrelated note edits do not invalidate the list.
+
+## List sources from a harness
+
+Start the local project with `--search`. The owner can list sources in headless mode without a browser session. Keep the output private, including the names of files without a text reader.
+
+```sh
+doodle sources "$OWNER" "$PROJECT" --limit 25
+printf '%s' 'vessel-log' | doodle sources "$OWNER" "$PROJECT" --name-stdin --history
+```
+
+The command returns one [inventory page](#list-imported-originals) as JSON. It reads no standard input unless you supply `--name-stdin`. Use `printf` without a trailing newline. The filter is literal and case-sensitive. An empty filter on standard input is an error.
+
+If the page has a `next` field, repeat the command with the same filters and `--after "$NEXT"`. A stale page returns exit status 1 and no JSON. Restart without `--after`. Track each delivery by source ID and version ID. Two files with identical bytes can have different origins.

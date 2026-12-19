@@ -14,7 +14,7 @@ import (
 	"github.com/asabla/Doodle/internal/server"
 )
 
-const usage = "usage: doodle version | licenses | serve [--port 0] [--project DIR [--create TITLE] [--restricted] [--headless] [--records] [--imports] [--search] [--canvases]] | status OWNER_FILE | approve OWNER_FILE CODE | approve-records OWNER_FILE CODE | approve-questions OWNER_FILE CODE | approve-library OWNER_FILE CODE | approve-canvas OWNER_FILE CODE | approve-links OWNER_FILE CODE | approve-manage-links OWNER_FILE CODE | revoke OWNER_FILE | config show|reset|revoke\n" + recordUsage + "\n" + importUsage + "\n" + searchUsage + "\n" + passageUsage + "\n" + canvasUsage + "\ndoodle questions OWNER_FILE < request.json"
+const usage = "usage: doodle version | licenses | serve [--port 0] [--project DIR [--create TITLE] [--restricted] [--headless] [--records] [--imports] [--search] [--canvases]] | status OWNER_FILE | approve OWNER_FILE CODE | approve-records OWNER_FILE CODE | approve-questions OWNER_FILE CODE | approve-library OWNER_FILE CODE | approve-canvas OWNER_FILE CODE | approve-links OWNER_FILE CODE | approve-manage-links OWNER_FILE CODE | revoke OWNER_FILE | config show|reset|revoke\n" + recordUsage + "\n" + importUsage + "\n" + sourcesUsage + "\n" + searchUsage + "\n" + passageUsage + "\n" + canvasUsage + "\ndoodle questions OWNER_FILE < request.json"
 
 //go:embed NOTICES.txt
 var notices string
@@ -56,6 +56,8 @@ func run(args []string, out io.Writer) error {
 		return projectRequest(args, os.Stdin, out)
 	case "passage":
 		return passage(args, os.Stdin, out)
+	case "sources":
+		return sources(args, os.Stdin, out)
 	case "search":
 		return search(args, os.Stdin, out)
 	case "config":
@@ -78,7 +80,7 @@ func serve(args []string, out io.Writer) error {
 	flags.BoolVar(&project.headless, "headless", false, "Allow project access only over the private CLI connection")
 	flags.BoolVar(&project.records, "records", false, "Enable owner note mutations and project change reads")
 	flags.BoolVar(&project.imports, "imports", false, "Accept file uploads from the owner CLI")
-	flags.BoolVar(&project.search, "search", false, "Enable owner search and passage reads. Browser library access also requires --records and approve-library")
+	flags.BoolVar(&project.search, "search", false, "Enable the source list, search and passage reads. Browser library access also requires --records and approve-library")
 	flags.BoolVar(&project.canvases, "canvases", false, "Enable canvas operations. Browser editing requires --search --records and approve-canvas")
 	port := flags.Int("port", 0, "Loopback port. Zero selects an available port.")
 
