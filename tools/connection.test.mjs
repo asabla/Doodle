@@ -225,7 +225,37 @@ test(
     assert.ok((await list.getByRole("row").count()) < 40);
 
     await list.focus();
+    const first = list.getByRole("row", { name: "Station 0", selected: true });
+    const firstID = await first.getAttribute("id");
+    await list.evaluate((node) => {
+      node.scrollTop = node.scrollHeight;
+    });
+    await list.getByRole("row", { name: "Station 149" }).waitFor();
+    assert.equal(await list.getAttribute("aria-activedescendant"), firstID);
+    assert.ok(await first.isVisible());
+    assert.ok((await list.getByRole("row").count()) < 40);
+
+    await press("Home");
+    const pageSize = Math.floor(
+      (await list.boundingBox()).height / (await first.boundingBox()).height,
+    );
+    await press("PageDown");
+    const target = list.getByRole("row", {
+      name: "Station " + pageSize,
+      exact: true,
+      selected: true,
+    });
+    await target.waitFor();
+    assert.equal(
+      await page.locator("#current h2").textContent(),
+      "Station " + pageSize,
+    );
+    await press("PageUp");
+    await first.waitFor();
+    await press("PageUp");
+    await first.waitFor();
     await press("End");
+    await press("PageDown");
     await page
       .getByRole("row", { name: "Station 149", selected: true })
       .waitFor();
