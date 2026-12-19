@@ -74,6 +74,24 @@ function savedLocator(value, projectId) {
   return locator;
 }
 
+/** @param {string} raw @param {string} project */
+export function readReference(raw, project) {
+  if (raw.length > 4096) {
+    throw new Error("Reference too large");
+  }
+  const row = object(JSON.parse(raw));
+  const locator = savedLocator(row, project);
+  // All seven values are integers or whitespace-free tokens. Compare the
+  // input in its own key order to catch duplicate keys and rounded numbers.
+  if (
+    Object.keys(row).length !== Object.keys(locator).length ||
+    JSON.stringify(row) !== raw.replace(/\s/g, "")
+  ) {
+    throw new Error("Invalid reference");
+  }
+  return locator;
+}
+
 /** @param {Blob} file @param {string} project */
 export async function readComparison(file, project) {
   if (file.size > 8192) {
@@ -438,6 +456,7 @@ class Library {
     }
     form.reset();
     this.bindComparison(form);
+    this.bindReference(options);
     bindResultKeys(options);
     element("explore").hidden = false;
     element("boards").addEventListener(
@@ -708,6 +727,93 @@ class Library {
     });
   }
 
+  /** @param {{signal:AbortSignal}} options */
+  bindReference(options) {
+    const dialog = element("reference-dialog");
+    const field = element("reference-text");
+    if (
+      !(dialog instanceof HTMLDialogElement) ||
+      !(field instanceof HTMLTextAreaElement)
+    ) {
+      throw new Error("Missing reference controls");
+    }
+    const status = element("reference-status");
+    const submit = button("show-passage");
+    let opening = new AbortController();
+    const close = () => {
+      opening.abort();
+      dialog.close();
+      field.value = "";
+      status.textContent = "";
+      field.readOnly = submit.disabled = false;
+    };
+    button("open-reference").addEventListener(
+      "click",
+      () => {
+        this.cancelRestore();
+        dialog.showModal();
+        field.focus();
+      },
+      options,
+    );
+    button("cancel-reference").addEventListener("click", close, options);
+    dialog.addEventListener("cancel", close, options);
+    options.signal.addEventListener("abort", close);
+    field.addEventListener(
+      "input",
+      () => {
+        status.textContent = "";
+      },
+      options,
+    );
+    submit.addEventListener(
+      "click",
+      () => {
+        let locator;
+        try {
+          locator = readReference(field.value, this.project);
+        } catch {
+          status.textContent =
+            "Paste a valid passage reference from this project.";
+          field.focus();
+          return;
+        }
+        opening = new AbortController();
+        const { signal } = opening;
+        status.textContent = "Checking the original…";
+        field.readOnly = submit.disabled = true;
+        this.resolve(locator, signal)
+          .then((source) => {
+            if (!signal.aborted) {
+              close();
+              this.showReference(source);
+            }
+          })
+          .catch(() => {
+            if (!signal.aborted) {
+              field.readOnly = submit.disabled = false;
+              status.textContent =
+                "Cannot verify this passage. Check the version and the original file.";
+              field.focus();
+            }
+          });
+      },
+      options,
+    );
+  }
+
+  /** @param {Awaited<ReturnType<typeof verify>>} source */
+  showReference(source) {
+    this.pending?.abort();
+    element("hits")
+      .querySelector("[aria-current]")
+      ?.removeAttribute("aria-current");
+    this.source = source;
+    this.show(0);
+    element("material").textContent = "Referenced passage";
+    element("original").focus();
+  }
+
   /** @param {HTMLFormElement} form */
   bindComparison(form) {
     const field = input("comparison-file");
@@ -872,6 +978,7 @@ class Library {
   clear(message) {
     this.cancelRestore();
     this.comparisonActions(false);
+    button("open-reference").disabled = false;
     this.picker.close();
     this.source = undefined;
     this.selection = undefined;
@@ -935,6 +1042,7 @@ class Library {
     this.pending = new AbortController();
     const { signal } = this.pending;
     this.clear("Searching…");
+    button("open-reference").disabled = true;
     summary.textContent = "Searching…";
     element("hits").replaceChildren();
     element("gaps").hidden = element("pages").hidden = true;

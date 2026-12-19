@@ -139,7 +139,10 @@
       <aside id="search-panel" aria-label="Project search" hidden>
         <div class="bar">
           <h1>Project search</h1>
-          <button type="button" id="open-comparison">Open comparison</button>
+          <div class="open-tools">
+            <button type="button" id="open-reference">Open reference</button>
+            <button type="button" id="open-comparison">Open comparison</button>
+          </div>
           <input type="file" id="comparison-file" accept=".json" hidden />
           <span id="comparison-status" role="status"></span>
         </div>
@@ -685,6 +688,26 @@
         <button id="cancel-label" type="button">Cancel</button>
         <button type="submit" id="submit-label">Save</button>
       </form>
+    </dialog>
+    <dialog id="reference-dialog" aria-labelledby="reference-title">
+      <h2 id="reference-title">Open reference</h2>
+      <p id="reference-help">
+        Paste the JSON from Copy reference. Doodle checks the original version
+        before it opens the passage.
+      </p>
+      <textarea
+        id="reference-text"
+        rows="7"
+        aria-label="Passage reference"
+        aria-describedby="reference-help"
+        autocomplete="off"
+        spellcheck="false"
+      ></textarea>
+      <p role="status" id="reference-status"></p>
+      <div>
+        <button type="button" id="cancel-reference">Cancel</button>
+        <button type="button" id="show-passage">Show passage</button>
+      </div>
     </dialog>
     <dialog id="palette" aria-labelledby="dialog-title">
       <h2 id="dialog-title">Commands</h2>

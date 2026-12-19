@@ -649,6 +649,32 @@ dialog form {
 #readers #inspection {
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
+.open-tools,
+#reference-dialog div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+#reference-help,
+#reference-status {
+  margin: 10px 0;
+  font-size: 14px;
+}
+#reference-text {
+  width: 100%;
+  resize: vertical;
+  color: var(--ink);
+  background: var(--soft);
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font: 13px/1.5 monospace;
+}
+#show-passage {
+  background: var(--accent);
+  color: var(--paper);
+}
 #comparison-status:empty {
   display: none;
 }

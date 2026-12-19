@@ -716,6 +716,7 @@ function populate(dialog, query) {
     ["browse-select", "Select passage"],
     ["copy", "Copy reference"],
     ["adjust-passage", "Select passage"],
+    ["open-reference", "Open reference"],
     ["open-comparison", "Open comparison"],
     ["save-comparison", "Save comparison"],
     ["place-comparison", "Place comparison"],
