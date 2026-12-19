@@ -132,7 +132,54 @@ export function enableQuestions(token, projectId, session) {
   open();
 }
 
+/** @param {unknown} value @param {string} id @param {number} revision */
+function entry(value, id, revision) {
+  const change = record(value);
+  const row = question(change.question);
+  const at = new Date(text(change.at));
+  if (
+    row.id !== id ||
+    row.revision !== revision ||
+    typeof change.archived !== "boolean" ||
+    !Number.isFinite(at.getTime())
+  ) {
+    throw new Error("Unexpected revision");
+  }
+  const item = document.createElement("li");
+  const heading = document.createElement("strong");
+  heading.textContent =
+    "Revision " +
+    revision +
+    " · " +
+    row.state +
+    (change.archived ? " · archived" : "");
+  const meta = document.createElement("small");
+  const actor =
+    change.actor === "question-owner"
+      ? "Owner"
+      : change.actor === "question-browser"
+        ? "Browser"
+        : text(change.actor);
+  meta.textContent =
+    actor +
+    " · " +
+    text(change.operation) +
+    " · " +
+    at.toISOString().slice(0, 19).replace("T", " ") +
+    " UTC";
+  const wording = document.createElement("p");
+  wording.textContent = row.text;
+  item.append(heading, meta, wording);
+  if (row.reason) {
+    const reason = document.createElement("p");
+    reason.textContent = "Reason · " + row.reason;
+    item.append(reason);
+  }
+  return item;
+}
+
 class Queue {
+  /** @type {AbortController|undefined} */ historyRead;
   offset = 0;
   sequence = 0;
   items = element("q-items");
@@ -187,6 +234,7 @@ class Queue {
   }
 
   clearPage() {
+    this.closeHistory();
     this.loading?.abort();
     this.items.replaceChildren();
     this.current = undefined;
@@ -276,6 +324,7 @@ class Queue {
 
   /** @param {Question} row @param {HTMLButtonElement} item */
   select(row, item) {
+    this.closeHistory();
     this.current = row;
     this.items.querySelector("[aria-current]")?.removeAttribute("aria-current");
     item.setAttribute("aria-current", "true");
@@ -301,7 +350,87 @@ class Queue {
     if (row.state === "deferred" || row.state === "resolved") {
       this.addAction("Reopen", "review", "reopened");
     }
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.textContent = "View history";
+    toggle.setAttribute("aria-controls", "q-history");
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.addEventListener("click", () => {
+      const opening = element("q-history").hidden;
+      toggle.textContent = opening ? "Hide history" : "View history";
+      toggle.setAttribute("aria-expanded", String(opening));
+      if (opening) {
+        this.history(row, row.revision);
+      } else {
+        this.closeHistory();
+      }
+    });
+    controls.append(toggle);
     element("q-heading").focus();
+  }
+
+  closeHistory() {
+    this.historyRead?.abort();
+    element("q-history").hidden = true;
+    for (const id of ["q-revisions", "q-log-pages", "q-log-status"]) {
+      element(id).replaceChildren();
+    }
+  }
+
+  /** @param {Question} row @param {number} through */
+  history(row, through) {
+    this.closeHistory();
+    this.historyRead = new AbortController();
+    const { signal } = this.historyRead;
+    element("q-history").hidden = false;
+    const status = element("q-log-status");
+    status.textContent = "Loading revisions…";
+    status.focus();
+    this.call(
+      { operation: "history", id: row.id, throughRevision: through },
+      signal,
+    )
+      .then((data) => {
+        if (signal.aborted) {
+          return;
+        }
+        const page = array(data.items);
+        const next = integer(data.nextRevision);
+        if (
+          data.kind !== "questionHistory" ||
+          page.length !== Math.min(10, through) ||
+          next !== through - page.length
+        ) {
+          throw new Error("Incomplete history");
+        }
+        const entries = page.map((value, i) =>
+          entry(value, row.id, through - i),
+        );
+        element("q-revisions").replaceChildren(...entries);
+        status.textContent =
+          "Revisions " + through + "–" + (next + 1) + " of " + row.revision;
+        if (through < row.revision) {
+          this.historyButton("Newer revisions", row, through + 10);
+        }
+        if (next) {
+          this.historyButton("Older revisions", row, next);
+        }
+      })
+      .catch(() => {
+        if (!signal.aborted) {
+          status.textContent = "Could not verify these revisions.";
+          this.historyButton("Retry history", row, through);
+        }
+      });
+  }
+
+  /** @param {string} label @param {Question} row @param {number} through */
+  historyButton(label, row, through) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.addEventListener("click", () => this.history(row, through));
+    element("q-log-pages").append(button);
   }
 
   /** @param {string} label @param {string} operation @param {string} state */
@@ -319,6 +448,7 @@ class Queue {
     if (operation === "create") {
       this.clearPage();
     }
+    this.closeHistory();
     this.action = { operation, state };
     this.message.textContent = "";
     element("q-actions").hidden = true;
