@@ -31,7 +31,7 @@ Start `doodle serve --project DIR --records --search`. Add `--imports` if you al
 
 1. Select a note and choose **Pin for comparison**. You can also search without a pin.
 2. Select **Search project**, enter an exact case-sensitive phrase and press Enter. Choose a record type or include earlier versions if needed. The search covers the project independently of the loaded notes. The footer gives the indexed and excluded document counts. Expand the exclusions for up to 100 reasons.
-3. Open an original. Its display name can appear on multiple deliveries. Check the version and capture time. The reader verifies the digest and first occurrence before it enables copying. Use **Previous** and **Next** in the original pane to move between non-overlapping matches. The result list shows the first excerpt.
+3. Open an original. Its display name can appear on multiple deliveries. Check the capture time. Expand **Source details** above the text for the source ID, version ID and SHA-256 digest. The reader verifies the digest and first occurrence before it enables copying. Use **Previous** and **Next** in the original pane to move between non-overlapping matches. The result list shows the first excerpt.
 4. Choose **Copy reference**. If the clipboard is unavailable, copy the selected JSON. Save the JSON privately and pass it to [doodle passage](search.md#reopen-a-passage). The display shows the first and last included bytes. The JSON end offset is exclusive.
 5. Choose **Back to notes**. Opening search again preserves the current results and selected occurrence in this tab. Changing the query clears the selection. If the project changes between pages, start a new search.
 

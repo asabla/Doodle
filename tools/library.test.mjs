@@ -237,6 +237,16 @@ test(
       node.scrollTop = 100;
     });
     assert.equal(await left.evaluate(scroll), 0);
+    const details = left.locator("summary");
+    assert.ok((await details.textContent()).includes("Captured "));
+    assert.ok(await left.locator("small").isHidden());
+    await details.press("Enter");
+    const metadata = await left.locator("small").innerText();
+    assert.ok(metadata.includes("Source " + a.sourceId));
+    assert.ok(metadata.includes("SHA-256 " + a.sha256));
+    assert.ok(await right.locator("small").isHidden());
+    await details.press("Enter");
+    assert.ok(await left.locator("small").isHidden());
     await click("Go to pinned passage");
     assert.ok((await left.evaluate(scroll)) > 0);
     assert.equal(await right.evaluate(scroll), 100);

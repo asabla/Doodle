@@ -585,6 +585,27 @@ dialog form {
 #original small {
   white-space: pre-wrap;
 }
+#readers:has(#comparison:not([hidden])) .passage-info {
+  margin-top: 0;
+}
+#readers:has(#comparison:not([hidden])) article:has(.passage-info) h2 {
+  display: none;
+}
+.passage-info {
+  margin-top: 10px;
+  color: var(--sub);
+  font: 13px/1.5 system-ui;
+}
+.passage-info summary {
+  cursor: pointer;
+}
+.passage-info small {
+  display: block;
+  padding: 8px 0;
+  font:
+    12px/1.6 ui-monospace,
+    monospace;
+}
 #hits mark,
 #pinned-original mark,
 #original mark {

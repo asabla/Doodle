@@ -824,13 +824,21 @@ function renderOriginal(article, source, start, end) {
   const quote = source.text.slice(start, end);
   const heading = document.createElement("h2");
   heading.textContent = source.origin;
+  const details = document.createElement("details");
+  details.className = "passage-info";
+  const summary = document.createElement("summary");
+  summary.textContent = "Source details · " + source.info;
   const metadata = document.createElement("small");
-  metadata.textContent = source.info + "\nVersion " + source.locator.versionId;
+  const { id, versionId, sha256 } = source.locator;
+  metadata.textContent =
+    "Source " + id + "\nVersion " + versionId + "\nSHA-256 " + sha256;
+  details.append(summary, metadata);
+
   const passage = document.createElement("p");
   const mark = document.createElement("mark");
   mark.textContent = quote;
   passage.append(before, mark, source.text.slice(end));
-  article.replaceChildren(metadata, heading, passage);
+  article.replaceChildren(heading, details, passage);
   reveal(article);
 }
 
