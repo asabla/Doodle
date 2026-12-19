@@ -140,10 +140,60 @@ test(
     await click("Back to notes");
     await click("Questions");
     await rows.first().click();
+    await rows.filter({ hasText: "Who signed" }).first().click();
+    await click("View history");
+    await count("Revisions 1–1 of 1");
+    await click("Hide history");
+    await page.getByLabel("Filter question text").fill("Revised in CLI");
+    await click("Search");
+    await rows.first().click();
+    await click("View history");
+    await count("Revisions 5–1 of 5");
+    const log = page.locator("#q-revisions li");
+    assert.match(await log.nth(1).innerText(), /reopened/);
+    assert.match(await log.nth(2).innerText(), /Time verified/);
+    assert.match(await log.nth(3).innerText(), /Awaiting the bridge log/);
+    for (let n = 5; n < 13; n++) {
+      request({
+        operation: "edit",
+        key: "change-" + n,
+        id: first.id,
+        expectedRevision: n,
+        text: "Revised in CLI " + n,
+      });
+    }
+    await click("Search");
+    await rows.first().click();
+    await click("View history");
+    await count("Revisions 13–4 of 13");
+    assert.equal(await log.count(), 10);
+    await click("Older revisions");
+    await count("Revisions 3–1 of 13");
+    assert.match(await log.last().innerText(), /Which log recorded signal 1/);
+    await click("Newer revisions");
+    await count("Revisions 13–4 of 13");
+    await click("Hide history");
+    assert.equal(await log.count(), 0);
+    await page.route(
+      "**/api/v1/questions",
+      async (route) => {
+        const response = await route.fetch();
+        const json = await response.json();
+        json.items[1].question.id = "unrelated";
+        await route.fulfill({ response, json });
+      },
+      { times: 1 },
+    );
+    await click("View history");
+    await count("Could not verify these revisions.");
+    assert.equal(await log.count(), 0);
+    await click("Retry history");
+    await count("Revisions 13–4 of 13");
     command(["revoke", owner]);
     await click("Search");
     await desk.waitFor({ state: "hidden" });
     assert.equal(await rows.count(), 0);
+    assert.equal(await log.count(), 0);
     assert.equal(await field.inputValue(), "");
     assert.equal(await page.locator("#q-filter").inputValue(), "");
     assert.deepEqual(errors, []);

@@ -857,3 +857,32 @@ dialog form {
     overflow: auto;
   }
 }
+#q-history {
+  margin-top: 28px;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+#q-log-status {
+  font-weight: 600;
+}
+#q-revisions {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0;
+}
+#q-revisions li {
+  border-left: 3px solid var(--line);
+  padding: 4px 16px 18px;
+}
+#q-revisions li:first-child {
+  border-color: var(--accent);
+}
+#q-revisions small {
+  display: block;
+  color: var(--sub);
+  margin: 4px 0 8px;
+}
+#q-revisions p {
+  white-space: pre-wrap;
+  margin-top: 6px;
+}
