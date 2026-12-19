@@ -164,7 +164,18 @@
               ><input id="history" type="checkbox" /> Earlier versions</label
             >
           </div>
+          <details id="search-files">
+            <summary>Saved searches</summary>
+            <p>
+              The file contains your exact phrase, filters and project ID. Keep
+              it private.
+            </p>
+            <button type="button" id="save-search">Save search</button>
+            <button type="button" id="open-search">Open search</button>
+            <p role="status" id="search-file-status"></p>
+          </details>
         </form>
+        <input id="search-file" type="file" accept=".json" hidden />
         <div id="results">
           <p id="summary" aria-live="polite"></p>
           <details id="gaps" hidden>
