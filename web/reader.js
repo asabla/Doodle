@@ -200,11 +200,13 @@ class Reader {
           return;
         }
         if (this.pinned) {
-          const id = this.pinned.id;
-          this.pinned = this.notes.find((n) => n.id === id);
+          const previous = this.pinned;
+          this.pinned = this.notes.find((n) => n.id === previous.id);
           element("fixed").hidden =
             !this.pinned || !element("comparison").hidden;
-          renderNote("fixed", this.pinned);
+          if (!sameNote(previous, this.pinned)) {
+            renderNote("fixed", this.pinned);
+          }
         }
         this.applyFilter();
       })
@@ -288,14 +290,17 @@ class Reader {
   /** @param {number} index */
   select(index) {
     const position = Math.max(0, Math.min(index, this.filtered.length - 1));
+    const previous = this.active;
     this.active = this.filtered[position];
     this.reveal(position);
     this.rows();
-    renderNote(
-      "current",
-      this.active,
-      this.notes.length ? "No matching notes" : "No notes yet",
-    );
+    if (!sameNote(previous, this.active)) {
+      renderNote(
+        "current",
+        this.active,
+        this.notes.length ? "No matching notes" : "No notes yet",
+      );
+    }
     element("pin").hidden = !this.active || Boolean(this.pinned);
     element("place-note").hidden = element("boards").hidden || !this.active;
   }
@@ -420,6 +425,17 @@ function noteRow(note, n) {
   cell.append(label, detail);
   row.append(cell);
   return row;
+}
+
+/** @param {Note|undefined} previous @param {Note|undefined} next */
+function sameNote(previous, next) {
+  return (
+    previous &&
+    next &&
+    previous.id === next.id &&
+    previous.revision === next.revision &&
+    previous.text === next.text
+  );
 }
 
 /** @param {string} pane @param {Note|undefined} note @param {string} [empty] */

@@ -8,7 +8,7 @@ The reader starts with up to 100 active notes, ordered by ID. Choose **Load more
 
 Select a note and choose **Pin for comparison**. The second pane moves to the next note when possible. Use the list to select another note. Each pane scrolls separately. Check the ID and revision above the text. A short first line before a line break serves as the heading. The reader displays source text literally.
 
-Use **Refresh notes** to read the loaded pages again after a CLI change. This can change the pinned revision or remove a note that is no longer in those pages. The pages do not form a snapshot. A pin keeps the note ID in view, without preserving the old revision. The reader is read-only. Closing the reader discards the layout, filter and tab credential.
+Use **Refresh notes** to read the loaded pages again after a CLI change. Each pane keeps its reading position while the note and revision stay the same. A changed note opens at the top so you can check its revision. Refreshing can change the pinned revision or remove a note that is no longer in those pages. The pages do not form a snapshot. A pin keeps the note ID in view, without preserving the old revision. The reader is read-only. Closing the reader discards the layout, filter and tab credential.
 
 | Focus | Action |
 | --- | --- |
