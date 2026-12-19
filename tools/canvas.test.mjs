@@ -624,6 +624,34 @@ test(
   },
 );
 
+test(
+  "keep the connector and its long label in the gap below a neighbouring card",
+  { timeout: 30000 },
+  async (t) => {
+    const label = "Compare UTC with ship time and confirm the clock offset";
+    const { page, read, errors } = await openBoard(
+      t,
+      [
+        card("Above", -240, -150),
+        card("Log", -240, -45),
+        card("Receiver", 80, -45),
+      ],
+      [{ id: "offset", from: "Log", to: "Receiver", label }],
+    );
+    const bounds = (id) =>
+      page.locator('[data-key="' + id + '"]').boundingBox();
+    const log = await bounds("Log");
+    const receiver = await bounds("Receiver");
+    const edge = await bounds("offset");
+    assert.ok(edge.x > log.x + log.width && edge.x + edge.width < receiver.x);
+    assert.ok(edge.y > log.y && edge.y + edge.height < log.y + log.height);
+    assert.equal(await page.locator(".connector span").count(), 1);
+    assert.equal(await page.locator(".edge").getAttribute("title"), label);
+    assert.equal(read().edges[0].label, label);
+    assert.deepEqual(errors, []);
+  },
+);
+
 async function dragBetween(page, x, y, dx, dy, cancel = false) {
   await page.mouse.move(x, y);
   await page.mouse.down();

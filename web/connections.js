@@ -30,6 +30,14 @@ export function route(a, b) {
   if (clearsLabel(label, a) && clearsLabel(label, b)) {
     return { points: [start, end], label };
   }
+  // A narrower label can stay in the gap without a detour through the row
+  // above. Reserve 12 units on each side for the line and arrowhead.
+  const [left, right] = a.x < b.x ? [a, b] : [b, a];
+  const clearance = Math.min(label.x - left.x - left.width, right.x - label.x);
+  const maxWidth = Math.floor(2 * (clearance - 12));
+  if (maxWidth >= 120) {
+    return { points: [start, end], label, maxWidth };
+  }
   const ax = a.x + a.width / 2;
   const bx = b.x + b.width / 2;
   const ay = a.y + a.height / 2;
@@ -90,6 +98,7 @@ export function positionLine(a, b, line, label) {
       segment(part, point, next);
     }
   });
+  label.style.maxWidth = path.maxWidth ? path.maxWidth + "px" : "";
   label.style.left = path.label.x + "px";
   label.style.top = path.label.y + "px";
 }

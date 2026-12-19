@@ -30,3 +30,20 @@ test("fitting a vertical pair includes the full label outside its right edge", (
   assert.ok(camera.x + (labels[0].x + 90) * camera.zoom <= 480);
   assert.ok(camera.x >= 0);
 });
+
+test("a compact label keeps a straight route with clearance for the arrow in either direction", () => {
+  const a = { x: 0, y: 0, width: 160, height: 90 };
+  const b = { ...a, x: 320, y: 12, width: 240 };
+  for (const [from, to] of [
+    [a, b],
+    [b, a],
+  ]) {
+    const { points, label, maxWidth } = route(from, to);
+    assert.equal(points.length, 2);
+    assert.equal(maxWidth, 136);
+    assert.ok(label.x - maxWidth / 2 >= 172);
+    assert.ok(label.x + maxWidth / 2 <= 308);
+  }
+  assert.equal(route(a, { ...b, x: 303 }).points.length, 4);
+  assert.equal(route(a, { ...b, x: 368 }).maxWidth, undefined);
+});

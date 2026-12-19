@@ -1512,6 +1512,7 @@ class Studio {
     label.className = "edge";
     label.dataset.key = edge.id;
     label.textContent = edge.label || "Connection";
+    label.title = label.textContent;
     if (this.view?.redirected.has(edge.id)) {
       label.classList.add("redirected");
       label.setAttribute(
