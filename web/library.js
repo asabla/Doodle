@@ -366,6 +366,47 @@ function bindResultKeys(options) {
   );
 }
 
+// Native selections can run backwards and cross the mark for a search
+// match. Work in document order and exclude the heading and metadata.
+function highlightedText() {
+  const selection = document.getSelection();
+  if (!selection || selection.rangeCount !== 1 || selection.isCollapsed) {
+    return undefined;
+  }
+  const range = selection.getRangeAt(0);
+  const passage = element("original").querySelector("p");
+  if (
+    !passage?.contains(range.startContainer) ||
+    !passage.contains(range.endContainer)
+  ) {
+    return undefined;
+  }
+  return { range, passage };
+}
+
+// A DOM offset can land in the middle of a supplementary character.
+/** @param {Node} node @param {number} offset */
+function splitsCharacter(node, offset) {
+  return (
+    node instanceof Text && /[\uDC00-\uDFFF]/.test(node.data.charAt(offset))
+  );
+}
+
+function selectableText() {
+  const highlight = highlightedText();
+  if (!highlight) {
+    return undefined;
+  }
+  const { range } = highlight;
+  if (
+    splitsCharacter(range.startContainer, range.startOffset) ||
+    splitsCharacter(range.endContainer, range.endOffset)
+  ) {
+    return undefined;
+  }
+  return highlight;
+}
+
 class Library {
   /** @type {AbortController|undefined} */ opening;
   /** @type {AbortController|undefined} */ pending;
@@ -407,6 +448,7 @@ class Library {
     this.reset();
     this.bindSearchFiles(options);
     this.bindSources(options);
+    this.bindHighlights(options);
     element("explore").addEventListener(
       "click",
       () => {
@@ -523,6 +565,51 @@ class Library {
       element("original").replaceChildren();
       element("summary").textContent = "";
     });
+  }
+
+  /** @param {{signal:AbortSignal}} options */
+  bindHighlights(options) {
+    const action = button("use-highlight");
+    document.addEventListener(
+      "selectionchange",
+      () => {
+        action.hidden = !this.source || !selectableText();
+      },
+      options,
+    );
+    // Keep the native range intact until the click handler can verify it.
+    action.addEventListener(
+      "mousedown",
+      (event) => event.preventDefault(),
+      options,
+    );
+    action.addEventListener(
+      "click",
+      () => {
+        const highlight = selectableText();
+        if (!highlight || !this.source) {
+          return;
+        }
+        // Only measure the prefix on acceptance, never on every pointer move.
+        const { range, passage } = highlight;
+        const prefix = document.createRange();
+        prefix.selectNodeContents(passage);
+        prefix.setEnd(range.startContainer, range.startOffset);
+        const start = prefix.toString().length;
+        const quote = range.toString();
+        if (
+          !quote ||
+          passage.textContent !== this.source.text ||
+          !this.source.text.startsWith(quote, start)
+        ) {
+          return;
+        }
+        document.getSelection()?.removeAllRanges();
+        this.present(this.source, start, start + quote.length);
+        element("original").focus();
+      },
+      options,
+    );
   }
 
   /** @param {{signal:AbortSignal}} options */
@@ -789,6 +876,7 @@ class Library {
     this.source = undefined;
     this.selection = undefined;
     this.citation.clear();
+    element("use-highlight").hidden = true;
     element("browse-select").hidden = true;
     element("material").textContent = "Preview";
     element("original").textContent = message;
@@ -1077,6 +1165,7 @@ class Library {
     const custom =
       start !== source.positions[position] || quote !== source.phrase;
     button("match").hidden = !custom || !source.positions.length;
+    element("use-highlight").hidden = true;
     element("browse-select").hidden = true;
     element("material").textContent = custom ? "Selected passage" : "Original";
     element("citation").hidden = false;

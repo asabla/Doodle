@@ -56,7 +56,9 @@ Run `make library-browser` with the same Chrome or Chromium installation as `mak
 
 ## Select more than the search phrase
 
-Open a verified original and choose an occurrence. Choose **Select passage**. The read-only text starts with that occurrence selected. Drag over the text or use Shift with the arrow keys to select any complete passage, including line breaks. **Use selection** updates the highlight and byte range. **Cancel** or Escape keeps the prior selection.
+Drag across text in the current original and choose **Use selected text** above the reader. This works across a highlighted match and across lines. The gold highlight shows the passage that **Copy reference** will use. Selecting text in a heading, in source details or in the pinned pane does not change it.
+
+For keyboard selection, open a verified original and choose an occurrence. Choose **Select passage**. The read-only text starts with that occurrence selected. Drag over the text or use Shift with the arrow keys to select any complete passage, including line breaks. **Use selection** updates the highlight and byte range. **Cancel** or Escape keeps the prior selection.
 
 In **Select passage**, press Ctrl+F or Command+F to find other text in this original. Enter finds the next exact, case-sensitive match. Shift+Enter finds the previous one. The search wraps at either end. Adjust the highlighted range with Shift and the arrow keys. The project query and the current reference stay unchanged until you choose **Use selection**.
 
