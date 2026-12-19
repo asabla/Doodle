@@ -30,6 +30,14 @@ Open an empty project. Create two notes from the CLI, refresh, pin the first and
 
 Run `make web-browser` to exercise pagination, keyboard focus, comparison and lost access with simulated responses. Screen reader navigation and browser-specific shortcut conflicts still need manual review. Named workspaces, editing and restoring a layout are outside this reader.
 
+## Browse originals without a search phrase
+
+With [library access](serve.md#allow-a-tab-to-search-the-library), choose **Search project**, then **Browse sources**. The first page lists up to 20 original deliveries, newest first. Each row shows the display name, capture time, size and version. Two deliveries with the same name can be different sources.
+
+Leave **File name contains** empty to list all names. Enter part of a name and press Enter to filter. Matching is literal and case-sensitive. Check **Earlier versions** and choose **Filter** to include older deliveries. If an import changes the list between pages, start again with **Filter**.
+
+Select a row to read the verified text. An unsupported, empty or oversized file still appears in the list. Choose **Select passage** to find and mark the range to cite. Opening the original alone creates no selection. Pin the passage to keep it in view while paging through other files. **Search text** restores the previous phrase. Saved searches apply to text queries.
+
 ## Search beside a note
 
 Start `doodle serve --project DIR --records --search`. Add `--imports` if you also need to [import material](imports.md) from the CLI. Select **Request library access**, then use [library approval](serve.md#allow-a-tab-to-search-the-library) in the terminal. Choose **Check approval**. This gives the tab access to search results and complete supported original text.

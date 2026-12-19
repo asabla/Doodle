@@ -548,8 +548,15 @@ dialog form {
 #query button:hover {
   filter: brightness(0.92);
 }
+#search-tools {
+  align-items: baseline;
+}
+#browse {
+  color: var(--accent);
+  font-weight: 600;
+  padding: 4px 7px;
+}
 #search-files {
-  margin-top: 8px;
   font-size: 13px;
 }
 #search-files summary {
@@ -605,6 +612,18 @@ dialog form {
   font-size: 12px;
   display: block;
   margin-bottom: 5px;
+}
+#hits .source-row small {
+  display: block;
+  color: var(--sub);
+  font-size: 12px;
+}
+#hits .source-row strong {
+  font-size: 14px;
+}
+#hits .source-row code {
+  font-size: 11px;
+  overflow-wrap: anywhere;
 }
 #hits span {
   white-space: pre-wrap;

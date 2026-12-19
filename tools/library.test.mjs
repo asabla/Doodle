@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { writeFile } from "node:fs/promises";
+import { workspace } from "./workspace.mjs";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import test from "node:test";
@@ -589,6 +591,118 @@ test(
     await phrase.press("Enter");
     await page.getByText(/access ended/i).waitFor();
     assert.equal(await phrase.inputValue(), "");
+    assert.deepEqual(errors, []);
+  },
+);
+
+test(
+  "browse deliveries without a phrase and select verified source bytes",
+  { timeout: 45000 },
+  async (t) => {
+    const { browser, owner, url, command } = await browserProject(t, []);
+    const project = JSON.parse(command(["status", owner])).id;
+    const { cwd } = await workspace(t);
+    const dir = resolve(cwd, "queue");
+    for (let n = 0; n < 20; n++) {
+      await writeFile(resolve(dir, "Station-" + n + ".txt"), "Report " + n);
+    }
+    command(["add", owner, project, "folder", dir]);
+    const log = resolve("testdata/north-sound/inputs/vessel-log.txt");
+    const receipt = JSON.parse(command(["add", owner, project, "log", log]))
+      .entries[0].receipt;
+    command(["add", owner, project, "recording", "-"], "x\u0000y");
+    const page = await browser.newPage({
+      viewport: { width: 1360, height: 800 },
+    });
+    page.setDefaultTimeout(5000);
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, "clipboard", { value: undefined }),
+    );
+    const click = (name) =>
+      page.getByRole("button", { name, exact: true }).click();
+    await page.goto(url);
+    await click("Request library access");
+    await page.getByText(/approve-library OWNER_FILE/).waitFor();
+    const code = (await page.locator("#message").innerText()).match(
+      /OWNER_FILE (\w+)/,
+    )[1];
+    command(["approve-library", owner, code]);
+    await click("Check approval");
+    await click("Search project");
+    await page.getByLabel("Exact phrase").fill("previous query");
+    await click("Browse sources");
+    const name = page.getByLabel("File name contains");
+    const rows = page.locator("#hits button");
+    await page.getByText("22 originals", { exact: true }).waitFor();
+    assert.equal(await rows.count(), 20);
+    assert.ok(await page.locator("#search-files").isHidden());
+    await name.press("ArrowDown");
+    await page.keyboard.press("ArrowRight");
+    await page.getByText(/Cannot open this original/).waitFor();
+    assert.ok(await page.locator("#copy").isHidden());
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await page.locator("#original p").waitFor();
+    assert.equal(
+      await page.locator("#original p").textContent(),
+      readFileSync(log, "utf8"),
+    );
+    assert.equal(await page.locator("#original mark").count(), 0);
+    assert.ok(await page.locator("#copy").isHidden());
+    await click("Select passage");
+    await page.getByLabel("Find in original").fill("Åsa");
+    await page.getByLabel("Find in original").press("Enter");
+    await click("Use selection");
+    await click("Copy reference");
+    const selected = JSON.parse(
+      command(
+        ["passage", owner],
+        await page.locator("#reference").inputValue(),
+      ),
+    );
+    assert.equal(selected.quote, "Åsa");
+    assert.equal(selected.locator.versionId, receipt.versionId);
+    assert.ok(await page.locator("#match").isHidden());
+    await click("Pin passage");
+    await click("Next");
+    await page.getByText("21–22", { exact: true }).waitFor();
+    assert.equal(await rows.count(), 2);
+    assert.equal(
+      await page.locator("#pinned-original mark").textContent(),
+      "Åsa",
+    );
+    await click("Previous");
+    await page.getByText("1–20", { exact: true }).waitFor();
+    command(["add", owner, project, "more", "-"], "new arrival");
+    await click("Next");
+    await page.getByText(/Project changed/).waitFor();
+    assert.equal(await rows.count(), 0);
+    await name.fill("vessel-log");
+    await name.press("Enter");
+    await page.getByText("1 original", { exact: true }).waitFor();
+    await rows.first().click();
+    await page.locator("#original p").waitFor();
+    assert.ok(await page.locator("#current-identity").isVisible());
+    assert.equal(
+      await page.locator("#current-identity span").textContent(),
+      "Version " + receipt.versionId,
+    );
+    assert.ok(await page.locator("#save-comparison").isHidden());
+    await click("Search text");
+    assert.equal(
+      await page.getByLabel("Exact phrase").inputValue(),
+      "previous query",
+    );
+    await click("Browse sources");
+    await page.getByText("1 original", { exact: true }).waitFor();
+    assert.equal(await name.inputValue(), "vessel-log");
+    command(["revoke", owner]);
+    await name.press("Enter");
+    await page.getByText(/access ended/i).waitFor();
+    assert.doesNotMatch(await page.content(), /vessel-log|Åsa|previous query/);
     assert.deepEqual(errors, []);
   },
 );
