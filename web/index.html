@@ -27,10 +27,30 @@
       <strong>Doodle</strong><span class="slash">/</span>
       <span id="project">Local server</span>
       <div id="actions" hidden>
-        <button type="button" id="boards" hidden>Canvases</button>
-        <button type="button" id="explore" hidden>Search project</button>
-        <button type="button" id="back" hidden>Back to notes</button>
-        <button type="button" id="questions-open" hidden>Questions</button>
+        <nav id="views" aria-label="Project views">
+          <button type="button" id="back" aria-controls="explorer">
+            Notes
+          </button>
+          <button
+            type="button"
+            id="explore"
+            aria-controls="search-panel"
+            hidden
+          >
+            Search project
+          </button>
+          <button type="button" id="boards" aria-controls="studio" hidden>
+            Canvases
+          </button>
+          <button
+            type="button"
+            id="questions-open"
+            aria-controls="question-desk"
+            hidden
+          >
+            Questions
+          </button>
+        </nav>
         <button type="button" id="commands">
           Commands <kbd>⌘ / Ctrl K</kbd>
         </button>
@@ -278,7 +298,6 @@
     </main>
     <main id="studio" hidden aria-label="Canvas editor">
       <div id="board-tools">
-        <button id="leave-board" type="button">Back to reader</button>
         <select id="board-list" aria-label="Open canvas"></select>
         <button id="new-board" type="button">New canvas</button>
         <button id="rename-board" type="button">Rename</button>

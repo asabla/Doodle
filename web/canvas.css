@@ -60,10 +60,6 @@
   background: var(--accent);
   border-color: var(--accent);
 }
-#boards {
-  background: #8ce5c8;
-  color: #102e2a;
-}
 #board-area {
   position: relative;
   min-width: 0;

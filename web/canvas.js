@@ -8,7 +8,7 @@ import { PlacementFinder, destinationItem } from "./places.js";
 import { CanvasReader } from "./canvas-reader.js";
 import { Relationships } from "./relationships.js";
 import { Sketch, renderInk } from "./ink.js";
-import { element, input } from "./reader.js";
+import { element, input, showView } from "./reader.js";
 import {
   array,
   CanvasConflict,
@@ -203,7 +203,17 @@ class Studio {
     button("boards").hidden = false;
     button("place-passage").hidden = false;
     button("place-note").hidden = !this.session.selected();
-    button("boards").addEventListener("click", () => this.enter(), options);
+    button("boards").addEventListener(
+      "click",
+      () => {
+        if (element("studio").hidden) {
+          this.enter();
+        } else {
+          this.surface.focus();
+        }
+      },
+      options,
+    );
     button("place-note").addEventListener(
       "click",
       () => {
@@ -234,11 +244,29 @@ class Studio {
       },
       options,
     );
-    button("leave-board").addEventListener(
-      "click",
-      () => this.leave(),
-      options,
-    );
+    // Finish the canvas transition before the reader changes its visible panes.
+    for (const id of ["back", "explore", "close"]) {
+      button(id).addEventListener(
+        "click",
+        (event) => {
+          if (element("studio").hidden) {
+            return;
+          }
+          if (this.blocked() || this.sketch.active) {
+            event.stopImmediatePropagation();
+            if (this.sketch.active) {
+              status(
+                "Finish the drawing or press Escape before switching views.",
+              );
+              element("sketch").focus();
+            }
+            return;
+          }
+          this.leave();
+        },
+        { ...options, capture: true },
+      );
+    }
     select("board-list").addEventListener(
       "change",
       () => this.load(select("board-list").value),
@@ -372,6 +400,7 @@ class Studio {
     this.drawMode(false);
     this.clearWire();
     this.token = "";
+    this.lockNavigation(false);
     this.current = undefined;
     this.view = undefined;
     this.folds.clear();
@@ -417,26 +446,17 @@ class Studio {
   /** @param {Item|Comparison} [item] */
   enter(item) {
     this.incoming = item;
-    element("desk").hidden = true;
-    element("actions").hidden = true;
-    element("studio").hidden = false;
+    showView("boards");
     this.surface.focus();
     this.refresh();
   }
 
   leave() {
-    if (this.busy || this.pending) {
-      return;
-    }
     this.drawMode(false);
     this.reads?.abort();
     this.reader.close();
     this.stopConnecting();
     this.incoming = undefined;
-    element("studio").hidden = true;
-    element("desk").hidden = false;
-    element("actions").hidden = false;
-    button("boards").focus();
   }
 
   /** @param {string} route @param {object} body @param {AbortSignal} [signal] */
@@ -525,6 +545,9 @@ class Studio {
     if (this.pending) {
       return;
     }
+    this.reader.close();
+    this.reads?.abort();
+    this.previews.clear();
     status("Opening canvases…");
     this.run(async () => {
       const options = [];
@@ -574,15 +597,14 @@ class Studio {
       return;
     }
     const target = destination && destinationItem(board, destination);
-    const same = destination && this.current?.id === id;
-    if (
-      destination &&
-      (!target || (same && this.current?.revision !== board.revision))
-    ) {
+    const same = this.current?.id === id;
+    const changed = this.current?.revision !== board.revision;
+    if (destination && (!target || (same && changed))) {
       status("The destination changed. Reload and find placements again.");
       return;
     }
-    if (!same) {
+    // Preserve selection, camera and undo history only for an unchanged board.
+    if (!same || changed) {
       this.activate(board, key);
     }
     if (target) {
@@ -813,11 +835,19 @@ class Studio {
     return this.busy || Boolean(this.pending) || Boolean(this.drag);
   }
 
+  /** @param {boolean} locked */
+  lockNavigation(locked) {
+    for (const id of ["back", "explore", "close"]) {
+      button(id).disabled = locked;
+    }
+  }
+
   controls() {
     const disabled = this.blocked();
+    this.lockNavigation(disabled);
     select("sketch-tool").disabled =
       disabled || !this.current || this.current.data.items.length >= 512;
-    for (const id of ["new-board", "leave-board", "reload-board"]) {
+    for (const id of ["new-board", "reload-board"]) {
       button(id).disabled = disabled;
     }
     const menu = select("board-list");
