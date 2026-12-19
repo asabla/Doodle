@@ -13,6 +13,7 @@ import (
 const searchPath = "/api/v1/search"
 
 type Searcher interface {
+	Sources(context.Context, research.SourceQuery) (research.SourcePage, error)
 	Passage(context.Context, research.TextLocator) (research.Passage, error)
 	Search(context.Context, research.Search) (research.Results, error)
 }

@@ -13,6 +13,11 @@ import (
 
 type revokedSearch struct{ revoke func() }
 
+func (s revokedSearch) Sources(context.Context, research.SourceQuery) (research.SourcePage, error) {
+	s.revoke()
+	return research.SourcePage{Project: "private"}, nil
+}
+
 func (s revokedSearch) Search(context.Context, research.Search) (research.Results, error) {
 	s.revoke()
 	return research.Results{Project: "private"}, nil
@@ -25,6 +30,7 @@ func (s revokedSearch) Passage(context.Context, research.TextLocator) (research.
 
 func TestRevocationDuringLibraryRead(t *testing.T) {
 	for path, body := range map[string]string{
+		sourcesPath: `{"projectId":"north","name":"","history":false,"limit":10,"cursor":""}`,
 		searchPath:  `{"projectId":"north","phrase":"text","kind":"","limit":5,"history":false,"cursor":"","rebuild":false}`,
 		passagePath: `{"projectId":"north","version":1,"id":"s","versionId":"v","sha256":"` + strings.Repeat("a", 64) + `","startByte":1,"endByte":2}`,
 	} {

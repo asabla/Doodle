@@ -13,7 +13,7 @@ func (a *access) approval(scope permission) http.HandlerFunc {
 	}
 }
 
-// Both reads check the grant again after storage returns. An owner may
+// Library reads check the grant again after storage returns. An owner may
 // revoke access or approve a different tab while a lookup is running.
 func (a *access) browserLibrary(w http.ResponseWriter, r *http.Request) {
 	allowed := func() bool { return a.allows(r, readLibrary) }
@@ -21,6 +21,8 @@ func (a *access) browserLibrary(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
 	case passagePath:
 		a.passage(w, r, allowed)
+	case sourcesPath:
+		a.sources(w, r, allowed)
 	case searchPath:
 		a.search(w, r, allowed, false)
 	default:
