@@ -198,18 +198,6 @@
           </div>
           <article tabindex="0" aria-label="Pinned text"></article>
         </section>
-        <section id="current" aria-label="Selected note">
-          <div class="bar">
-            <strong>Reader</strong
-            ><button type="button" id="place-note" hidden>Place note</button
-            ><button type="button" id="pin" hidden>Pin for comparison</button>
-          </div>
-          <article
-            id="selected-text"
-            tabindex="0"
-            aria-label="Selected text"
-          ></article>
-        </section>
         <section id="comparison" aria-label="Pinned original" hidden>
           <div class="bar">
             <strong>Pinned passage</strong>
@@ -245,6 +233,30 @@
             />
             <span id="pinned-copied" aria-live="polite"></span>
           </div>
+        </section>
+        <div
+          id="split"
+          role="separator"
+          aria-label="Pinned pane width"
+          aria-controls="fixed comparison"
+          aria-orientation="vertical"
+          aria-valuemin="30"
+          aria-valuemax="70"
+          aria-valuenow="50"
+          title="Resize pinned pane. Press Enter for equal widths."
+          tabindex="0"
+        ></div>
+        <section id="current" aria-label="Selected note">
+          <div class="bar">
+            <strong>Reader</strong
+            ><button type="button" id="place-note" hidden>Place note</button
+            ><button type="button" id="pin" hidden>Pin for comparison</button>
+          </div>
+          <article
+            id="selected-text"
+            tabindex="0"
+            aria-label="Selected text"
+          ></article>
         </section>
         <section id="inspection" aria-label="Search reader" hidden>
           <div class="bar">

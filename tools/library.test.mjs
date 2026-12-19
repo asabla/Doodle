@@ -250,6 +250,18 @@ test(
     await click("Go to pinned passage");
     assert.ok((await left.evaluate(scroll)) > 0);
     assert.equal(await right.evaluate(scroll), 100);
+    const split = page.getByRole("separator", { name: "Pinned pane width" });
+    const handle = await split.boundingBox();
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(handle.x - 100, handle.y + 40);
+    await page.mouse.up();
+    assert.ok((await left.boundingBox()).width < rect.width - 80);
+    assert.ok((await right.boundingBox()).width > rect.width + 80);
+    assert.equal(await left.locator("mark").textContent(), selected);
+    assert.equal(await right.locator("mark").textContent(), "Station report");
+    await split.press("Enter");
+    assert.equal((await left.boundingBox()).width, rect.width);
     await click("Copy pinned reference");
     await click("Copy reference");
     const resolveField = async (id) =>

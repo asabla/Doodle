@@ -16,10 +16,13 @@ Use **Refresh notes** to read the loaded pages again after a CLI change. Each pa
 | --- | --- |
 | Filter | Down Arrow moves to the list. |
 | List | Up and Down select adjacent notes. Home and End select the first and last matches. Enter focuses the text. |
+| Pinned pane divider | Drag or press Left and Right to resize the two panes. Home and End go to the limits. Enter restores equal widths. |
 | List divider | Left and Right resize the list. Dragging the divider also works. |
 | Reader | Select **Commands** or press Ctrl+K or Command+K. Type part of a command. Enter runs the first match. Tab moves through matches. Escape returns focus. |
 
 The tab checks access every five seconds while active. Browser scheduling can delay this check. A failed read or access check clears both panes. Request a new code and approve the tab again. Close the tab to clear the display immediately. Use `doodle revoke OWNER_FILE` for server-side revocation.
+
+The same divider works for pinned notes and original passages. It keeps the width ratio in this tab until you close the reader. Narrow windows stack the panes and hide the divider.
 
 ## Review the interaction
 
