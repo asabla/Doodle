@@ -1,6 +1,8 @@
 package server
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -9,6 +11,15 @@ import (
 )
 
 const sourcesPath = "/api/v1/sources"
+
+func ListSources(ctx context.Context, file string, q research.SourceQuery) (*http.Response, error) {
+	data, err := json.Marshal(q)
+	if err != nil {
+		return nil, err
+	}
+
+	return ownerRequest(ctx, file, http.MethodPost, sourcesPath, bytes.NewReader(data))
+}
 
 func (a *access) sources(w http.ResponseWriter, r *http.Request, allowed func() bool) {
 	if !allowed() {

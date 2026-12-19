@@ -1199,3 +1199,74 @@ test(
     await next.stop();
   },
 );
+
+test(
+  "a headless harness lists independent deliveries and resumes a source page",
+  { timeout: 20000 },
+  async (t) => {
+    const opts = await workspace(t);
+    const binary = join(opts.cwd, "doodle");
+    await copyFile("bin/doodle", binary);
+    const service = await start(
+      t,
+      binary,
+      opts,
+      "--create",
+      "Sources",
+      "--imports",
+      "--search",
+      "--headless",
+    );
+    const { owner } = service;
+    const run = (args, input = "") =>
+      JSON.parse(
+        execFileSync(binary, args, {
+          ...opts,
+          input,
+          encoding: "utf8",
+          timeout: 5000,
+        }),
+      );
+    const id = run(["status", owner]).id;
+    const list = ["sources", owner, id, "--limit", "1"];
+    const first = run(["add", owner, id, "first", "-"], "Åsa · log").entries[0]
+      .receipt;
+    const second = run(["add", owner, id, "second", "-"], "Åsa · log")
+      .entries[0].receipt;
+    const page = run(list);
+    assert.equal(page.total, 2);
+    assert.equal(page.items.length, 1);
+    assert.equal(page.items[0].sourceId, second.sourceId);
+    assert.notEqual(first.sourceId, second.sourceId);
+    const older = run([...list, "--after", page.next]);
+    assert.equal(older.items[0].versionId, first.versionId);
+    assert.equal(older.next, undefined);
+    assert.equal(
+      run([...list, "--history", "--name-stdin"], "unmatched").total,
+      0,
+    );
+    const newer = run(["add", owner, id, "audio", "-"], "\u0000binary")
+      .entries[0].receipt;
+    assert.equal(run(list).items[0].sourceId, newer.sourceId);
+    const failed = (args, input = "") => {
+      const result = spawnSync(binary, args, {
+        ...opts,
+        input,
+        encoding: "utf8",
+        timeout: 5000,
+      });
+      assert.equal(result.status, 1);
+      assert.equal(result.stdout, "");
+      assert.doesNotMatch(result.stderr, /Åsa|binary|secret/);
+      return result.stderr;
+    };
+    assert.match(
+      failed([...list, "--after", page.next]),
+      /repeat without --after/,
+    );
+    failed([...list, "--name-stdin"], "secret".repeat(200));
+    failed(["sources", owner, "unrelated"]);
+    failed(["sources", owner, id, "--limit", "0"]);
+    await service.stop();
+  },
+);
