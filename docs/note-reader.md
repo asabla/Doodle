@@ -4,6 +4,8 @@ Run `doodle serve --project DIR --records` and open the first printed URL. Selec
 
 The reader starts with up to 100 active notes, ordered by ID. Choose **Load more notes** for the next page. The filter ignores case and searches only loaded text. The count above the list shows matches. The footer shows how many notes the tab holds and whether more exist. The reader stops at 2,000 notes. If it reports a limit, use the records API for the rest.
 
+With the list focused, press Page Up or Page Down to move the selection by one screen of matching notes. Scrolling with the mouse leaves the selection in place. Neither action loads another page from the server.
+
 ## Keep a note in view
 
 Select a note and choose **Pin for comparison**. The second pane moves to the next note when possible. Use the list to select another note. Each pane scrolls separately. Check the ID and revision above the text. A short first line before a line break serves as the heading. The reader displays source text literally.

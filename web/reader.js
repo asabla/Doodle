@@ -61,6 +61,7 @@ class Reader {
   /** @type {Note[]} */ notes = [];
   /** @type {Note[]} */ filtered = [];
   /** @type {Note | undefined} */ active;
+  activeIndex = -1;
   /** @type {Note | undefined} */ pinned;
   /** @type {string|null} */ cursor = null;
   events = new AbortController();
@@ -126,7 +127,7 @@ class Reader {
     );
     const observer = new ResizeObserver(() => {
       if (this.active) {
-        this.reveal(this.filtered.indexOf(this.active));
+        this.reveal(this.activeIndex);
       }
       this.rows();
     });
@@ -150,6 +151,7 @@ class Reader {
     this.notes = [];
     this.filtered = [];
     this.active = undefined;
+    this.activeIndex = -1;
     this.pinned = undefined;
     this.filter.value = "";
     this.cursor = null;
@@ -289,6 +291,7 @@ class Reader {
   select(index) {
     const position = Math.max(0, Math.min(index, this.filtered.length - 1));
     this.active = this.filtered[position];
+    this.activeIndex = this.active ? position : -1;
     this.reveal(position);
     this.rows();
     renderNote(
@@ -311,16 +314,22 @@ class Reader {
 
   /** @param {KeyboardEvent} event */
   navigate(event) {
-    const pos = this.filtered.findIndex((n) => n.id === this.active?.id);
+    const pos = this.activeIndex;
+    const page = Math.max(1, Math.floor(this.list.clientHeight / rowHeight));
     const keys = new Map([
       ["ArrowUp", pos - 1],
       ["ArrowDown", pos + 1],
+      ["PageUp", pos - page],
+      ["PageDown", pos + page],
       ["Home", 0],
       ["End", this.filtered.length - 1],
     ]);
     const next = keys.get(event.key);
     if (next !== undefined) {
       event.preventDefault();
+      if (event.key === "PageUp" || event.key === "PageDown") {
+        this.list.scrollTop += (next - pos) * rowHeight;
+      }
       this.select(next);
     }
     if (event.key === "Enter") {
@@ -337,21 +346,36 @@ class Reader {
       this.filtered.length,
       start + Math.ceil(this.list.clientHeight / rowHeight) + 9,
     );
-    this.list.removeAttribute("aria-activedescendant");
+    // Keep the grid's active descendant available when the user scrolls past it.
+    const indices = [];
+    if (this.activeIndex >= 0 && this.activeIndex < start) {
+      indices.push(this.activeIndex);
+    }
     for (let n = start; n < end; n++) {
+      indices.push(n);
+    }
+    if (this.activeIndex >= end) {
+      indices.push(this.activeIndex);
+    }
+
+    for (const n of indices) {
       const note = this.filtered[n];
       if (!note) {
         continue;
       }
       const row = noteRow(note, n);
-      const active = this.active?.id === note.id;
-      row.setAttribute("aria-selected", String(active));
-      if (active) {
-        this.list.setAttribute("aria-activedescendant", row.id);
-      }
+      row.setAttribute("aria-selected", String(n === this.activeIndex));
       nodes.append(row);
     }
     this.list.firstElementChild?.replaceChildren(nodes);
+    if (this.activeIndex >= 0) {
+      this.list.setAttribute(
+        "aria-activedescendant",
+        "row-" + this.activeIndex,
+      );
+    } else {
+      this.list.removeAttribute("aria-activedescendant");
+    }
   }
 
   pin() {
@@ -361,8 +385,7 @@ class Reader {
     this.pinned = this.active;
     element("fixed").hidden = false;
     renderNote("fixed", this.pinned);
-    const pos = this.filtered.indexOf(this.active);
-    this.select((pos + 1) % this.filtered.length);
+    this.select((this.activeIndex + 1) % this.filtered.length);
     this.list.focus();
   }
 
