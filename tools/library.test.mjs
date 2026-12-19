@@ -389,6 +389,115 @@ test(
 );
 
 test(
+  "open a copied reference beside a pin and refuse a different version",
+  { timeout: 45000 },
+  async (t) => {
+    const { browser, owner, url, command } = await browserProject(t, []);
+    const project = JSON.parse(command(["status", owner])).id;
+    const source = "head\r\nÅsa 𝄞\r\n\nend";
+    const receipt = JSON.parse(
+      command(["add", owner, project, "first", "-"], source),
+    ).entries[0].receipt;
+    const page = await browser.newPage({
+      viewport: { width: 1360, height: 800 },
+    });
+    page.setDefaultTimeout(5000);
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, "clipboard", { value: undefined }),
+    );
+    const click = (name) =>
+      page.getByRole("button", { name, exact: true }).click();
+    await page.goto(url);
+    await click("Request library access");
+    await page.getByText(/approve-library OWNER_FILE/).waitFor();
+    const code = (await page.locator("#message").innerText()).match(
+      /OWNER_FILE (\w+)/,
+    )[1];
+    command(["approve-library", owner, code]);
+    await click("Check approval");
+    await click("Search project");
+
+    const query = page.getByLabel("Exact phrase");
+    await query.fill("Åsa");
+    await query.press("Enter");
+    await page.locator("#hits button").first().click();
+    await click("Copy reference");
+    const ref = await page.locator("#reference").inputValue();
+    const locator = JSON.parse(ref);
+    assert.equal(locator.versionId, receipt.versionId);
+    await click("Pin passage");
+    await query.fill("end");
+    await query.press("Enter");
+    await page.locator("#hits button").first().click();
+    const current = page.locator("#original mark");
+    await current.waitFor();
+    assert.equal(await current.textContent(), "end");
+    await click("Open reference");
+    const field = page.getByLabel("Passage reference");
+    await field.fill(JSON.stringify({ ...locator, projectId: "unrelated" }));
+    await click("Show passage");
+    await page.getByText(/Paste a valid/).waitFor();
+    assert.equal(await current.textContent(), "end");
+    await field.fill(JSON.stringify({ ...locator, versionId: "another" }));
+    await click("Show passage");
+    await page.getByText(/Cannot verify/).waitFor();
+    assert.equal(await current.textContent(), "end");
+    await field.fill(ref);
+    await click("Show passage");
+    await field.waitFor({ state: "hidden" });
+    assert.equal(await field.inputValue(), "");
+    assert.equal(await current.textContent(), "Åsa");
+    assert.equal(
+      await page.locator("#pinned-original mark").textContent(),
+      "Åsa",
+    );
+    assert.equal(await query.inputValue(), "end");
+    assert.equal(await page.locator("#hits button").count(), 1);
+    assert.equal(await page.locator("#hits [aria-current]").count(), 0);
+    await click("Copy reference");
+    assert.equal(await page.locator("#reference").inputValue(), ref);
+
+    const waiting = Promise.withResolvers();
+    const release = Promise.withResolvers();
+    const done = Promise.withResolvers();
+    await page.route(
+      "**/passage",
+      async (route) => {
+        const response = await route.fetch();
+        waiting.resolve();
+        await release.promise;
+        try {
+          await route.fulfill({ response });
+        } finally {
+          done.resolve();
+        }
+      },
+      { times: 1 },
+    );
+    await click("Open reference");
+    await field.fill(JSON.stringify({ ...locator, startByte: 0, endByte: 4 }));
+    await click("Show passage");
+    await waiting.promise;
+    await page.keyboard.press("Escape");
+    await field.waitFor({ state: "hidden" });
+    release.resolve();
+    await done.promise;
+    await click("Open reference");
+    assert.equal(await field.inputValue(), "");
+    assert.equal(await current.textContent(), "Åsa");
+    command(["revoke", owner]);
+    await field.fill(ref);
+    await click("Show passage");
+    await page.getByText(/access ended/i).waitFor();
+    assert.ok(await field.isHidden());
+    assert.equal(await field.inputValue(), "");
+    assert.deepEqual(errors, []);
+  },
+);
+
+test(
   "save two exact references, then verify both before changing either pane",
   { timeout: 45000 },
   async (t) => {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readComparison } from "./library.js";
+import { readComparison, readReference } from "./library.js";
 
 const pinned = {
   version: 1,
@@ -51,5 +51,24 @@ test("neither locator can change project or use an invalid reference", async () 
         read(JSON.stringify({ ...pair, [side]: { ...pair[side], ...change } })),
       );
     }
+  }
+});
+
+test("reopen a single reference without dropping duplicate or unexpected fields", () => {
+  assert.deepEqual(
+    readReference(JSON.stringify(current, null, 2), "north"),
+    current,
+  );
+  const raw = JSON.stringify(current);
+  for (const invalid of [
+    compact,
+    raw.replace('"version":1', '"version":2,"version":1'),
+    raw.replace('"id":"log"', '"id":"log","extra":0'),
+    raw.replace('"north"', '"south"'),
+    raw.replace('"startByte":9', '"startByte":9.00000000000000001'),
+    raw + " ".repeat(4096),
+    "null",
+  ]) {
+    assert.throws(() => readReference(invalid, "north"));
   }
 });

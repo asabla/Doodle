@@ -76,6 +76,12 @@ To keep criteria outside the session, open **Saved searches** and select **Save 
 
 Choose **Open search** in the same project and select the unmodified file. This replaces the current query and clears the preview. Review the fields and press Enter in **Exact phrase** to search the current project from the first page. A file from another project leaves the current query and preview intact.
 
+## Reopen a passage reference
+
+Choose **Search project**, then **Open reference**. Paste the JSON from **Copy reference** or **Copy pinned reference**. Choose **Show passage**. Doodle checks the project, original version, digest and byte range before replacing the current passage. The search results and any pinned passage stay in place. Escape cancels the request. If verification fails, the current passage stays open.
+
+The reader accepts a single reference up to 4,096 characters long. Paste only the locator from a CLI passage reply. Keep the JSON private. Closing the dialog clears its text and leaves your clipboard alone.
+
 ## Reopen a comparison
 
 With both selections visible, choose **Save comparison**. Keep the downloaded `doodle-comparison.json` file private. It contains project, source and version IDs, digests and byte ranges. It contains no source text, search terms or access token. Saving is explicit. Closing the reader leaves the downloaded file on disk.
