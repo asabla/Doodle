@@ -66,6 +66,46 @@ test(
     assert.equal(result.quote, "Holding position.");
     assert.equal(result.before, text.slice(0, text.lastIndexOf(result.quote)));
     assert.equal(result.locator.startByte, Buffer.byteLength(result.before));
+
+    await click("Select passage");
+    const find = page.getByLabel("Find in original", { exact: true });
+    const field = page.getByLabel("Original text", { exact: true });
+    await field.press("Control+f");
+    assert.ok(await find.evaluate((node) => node === document.activeElement));
+    await find.fill("missing text");
+    await find.press("Enter");
+    await page.getByText("No matches in this original.").waitFor();
+    await find.fill("Holding position.");
+    await find.press("Enter");
+    const offset = () => field.evaluate((node) => node.selectionStart);
+    assert.equal(await offset(), text.indexOf(result.quote));
+    await click("Previous in original");
+    assert.equal(await offset(), text.lastIndexOf(result.quote));
+    await field.press("Escape");
+    assert.equal(await page.locator("#position").textContent(), "2 of 2");
+
+    await click("Select passage");
+    assert.equal(await find.inputValue(), "");
+    await find.fill("Åsa");
+    await find.press("Shift+Enter");
+    await click("Use selection");
+    assert.equal(await page.locator("#original mark").textContent(), "Åsa");
+    assert.equal(await query.inputValue(), "Holding position.");
+    await click("Copy reference");
+    await page.getByText("Copied", { exact: true }).waitFor();
+    const found = JSON.parse(
+      cli(
+        ["passage", owner],
+        await page.evaluate(() => navigator.clipboard.readText()),
+      ),
+    );
+    assert.equal(found.quote, "Åsa");
+    assert.equal(found.locator.versionId, receipt.versionId);
+    assert.equal(
+      found.locator.startByte,
+      Buffer.byteLength(text.slice(0, text.indexOf("Åsa"))),
+    );
+    await click("Reset to match");
     assert.equal(await page.locator("#fixed h2").textContent(), "Station H07");
     await click("Notes");
     await click("Search project");
@@ -192,7 +232,19 @@ test(
     await search("Clock check", "2 matches");
     await click("Next occurrence");
     await click("Select passage");
-    await page.getByLabel("Original text", { exact: true }).press("Shift+Home");
+    const original = page.getByLabel("Original text", { exact: true });
+    const find = page.getByLabel("Find in original", { exact: true });
+    await find.fill("08:10");
+    await find.press("Enter");
+    assert.equal(await original.evaluate((node) => node.scrollTop), 0);
+    await find.fill("Clock check");
+    await find.press("Shift+Enter");
+    assert.ok(
+      await original.evaluate(
+        (node) => node.scrollTop + node.clientHeight >= node.scrollHeight - 1,
+      ),
+    );
+    await original.press("Shift+Home");
     await click("Use selection");
     const selected = await page.locator("#original mark").textContent();
     assert.equal(selected, "08:41 ");

@@ -717,7 +717,26 @@ dialog form {
 #pick-error {
   margin: 8px 0;
 }
-#pick-text {
+#pick-search {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#pick-find {
+  flex: 1 1 16rem;
+  min-width: 0;
+  padding: 7px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+#pick-status {
+  min-height: 1.5em;
+  color: var(--sub);
+  font-size: 13px;
+}
+.passage-text {
   display: block;
   width: 100%;
   height: min(50vh, 30rem);
