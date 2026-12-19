@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { originalRange } from "./passage-picker.js";
+import { findRange, originalRange } from "./passage-picker.js";
 
 test("range offsets preserve the exact line endings and repeated occurrence", () => {
   const text = "Å\r\n𝄞\rÅ\r\n𝄞";
@@ -31,4 +31,24 @@ test("range offsets preserve the exact line endings and repeated occurrence", ()
   ]) {
     assert.equal(originalRange(text, first, last), undefined);
   }
+});
+
+test("find wraps around a selection without changing original offsets", () => {
+  const text = "Åsa\r\n𝄞 Åsa";
+  const displayed = text.replace("\r\n", "\n");
+  assert.deepEqual(findRange(displayed, "Åsa", 0, 3, false), {
+    start: 7,
+    wrapped: false,
+  });
+  assert.deepEqual(findRange(displayed, "Åsa", 0, 3, true), {
+    start: 7,
+    wrapped: true,
+  });
+  assert.deepEqual(originalRange(text, 7, 10), { start: 8, end: 11 });
+  assert.deepEqual(findRange(displayed, "Åsa", 7, 10, true), {
+    start: 0,
+    wrapped: false,
+  });
+  assert.equal(findRange(displayed, "åsa", 0, 3, false), undefined);
+  assert.equal(findRange(displayed, "", 0, 3, true), undefined);
 });

@@ -572,8 +572,26 @@
         Drag across the text or hold Shift and use the arrow keys. You can
         include several lines.
       </p>
+      <div id="pick-search">
+        <input
+          id="pick-find"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          aria-label="Find in original"
+          placeholder="Find in original · case-sensitive"
+        />
+        <button type="button" id="pick-prev" aria-label="Previous in original">
+          Previous
+        </button>
+        <button type="button" id="pick-next" aria-label="Next in original">
+          Next
+        </button>
+      </div>
+      <p id="pick-status" role="status"></p>
       <textarea
         id="pick-text"
+        class="passage-text"
         readonly
         aria-label="Original text"
         aria-describedby="pick-help"
