@@ -58,6 +58,8 @@ Run `make library-browser` with the same Chrome or Chromium installation as `mak
 
 Open a verified original and choose an occurrence. Choose **Select passage**. The read-only text starts with that occurrence selected. Drag over the text or use Shift with the arrow keys to select any complete passage, including line breaks. **Use selection** updates the highlight and byte range. **Cancel** or Escape keeps the prior selection.
 
+For a log or a code file, enter a line number or an inclusive range such as `3-7` in **Line range**. Press Enter to preview it. Choose **Use selection** to accept it. Line numbers start at 1. Each LF ends a line and belongs to that line. This preserves CRLF and blank lines. A lone CR or a visual wrap does not start another source line. A final LF creates no extra line.
+
 In **Select passage**, press Ctrl+F or Command+F to find other text in this original. Enter finds the next exact, case-sensitive match. Shift+Enter finds the previous one. The search wraps at either end. Adjust the highlighted range with Shift and the arrow keys. The project query and the current reference stay unchanged until you choose **Use selection**.
 
 **Copy reference** and **Place passage** use the highlighted range in the original version. **Reset to match** returns to the current search occurrence. Moving to a different match also resets the range. The selection does not modify the source. Its byte offsets preserve the original line endings, including CRLF.

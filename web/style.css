@@ -757,8 +757,19 @@ dialog form {
   flex-wrap: wrap;
   gap: 8px;
 }
+.line-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#pick-lines {
+  width: 8rem;
+}
 #pick-find {
   flex: 1 1 16rem;
+}
+#pick-lines,
+#pick-find {
   min-width: 0;
   padding: 7px;
   background: var(--paper);
