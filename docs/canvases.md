@@ -74,7 +74,7 @@ Select a placement and drag the plus handle on its right edge to another item or
 
 Select the line label and choose **Change start** or **Change end**. Select a different placement by pointer or keyboard. Both endpoints must be distinct. A replacement keeps the line ID, direction and label. **Reverse** exchanges the endpoints. Each edit can be undone.
 
-Short lines bend outside the two endpoints to leave room for their label. Routes follow the current geometry and can cross other items. These lines only describe the canvas. They do not create project relationships.
+Labels can narrow to fit between cards. Hover over the label or select it and read the details for the full text. Very short lines bend outside the two endpoints to leave room for their label. Routes follow the current geometry and can cross other items. These lines only describe the canvas. They do not create project relationships.
 
 ## Drawing placements
 
