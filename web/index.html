@@ -476,14 +476,14 @@
         ><span id="board-count"></span>
       </footer>
     </main>
-    <dialog id="question-desk" aria-labelledby="questions-title">
-      <div class="q-top">
-        <h2 id="questions-title">Research questions</h2>
-        <button id="q-back" type="button">Back to notes</button>
-      </div>
+    <main id="question-desk" aria-labelledby="questions-title" hidden>
       <div class="q-layout">
         <section id="q-browser" aria-label="Question queue">
           <div class="q-search">
+            <div class="bar">
+              <h1 id="questions-title">Research questions</h1>
+              <button type="button" id="q-refresh">Refresh queue</button>
+            </div>
             <form id="q-filters" autocomplete="off">
               <div class="q-controls">
                 <input
@@ -545,7 +545,7 @@
           <p id="q-alert" aria-live="polite"></p>
           <div id="q-current" hidden>
             <div id="q-meta"></div>
-            <h3 id="q-heading" tabindex="-1">Question</h3>
+            <h2 id="q-heading" tabindex="-1">Question</h2>
             <p id="q-reason"></p>
             <div class="q-buttons" id="q-actions"></div>
             <section id="q-history" aria-label="Question history" hidden>
@@ -565,7 +565,7 @@
           </form>
         </section>
       </div>
-    </dialog>
+    </main>
     <dialog id="pick" aria-labelledby="pick-title">
       <h2 id="pick-title">Select a passage from the original</h2>
       <p id="pick-help">

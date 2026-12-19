@@ -36,7 +36,9 @@ An approved question tab sends the same JSON to `POST /api/v1/questions`. Reques
 
 ## Work in the browser
 
-Choose **Request question access** and approve the displayed code from the CLI. The queue opens on approval. Use **Back to notes** to read notes and **Questions** to return.
+Choose **Request question access** and approve the displayed code from the CLI. The queue opens on approval. Use **Notes** to read notes and **Questions** to return. You can also use **Commands**. The queue retains the current page, selection, history and draft when you switch views. Use **Refresh queue** to fetch current results. Expand **Question ID** to see the identifier for CLI operations.
+
+While editing, **Questions** shows a draft indicator. Finish or cancel the edit before closing the reader. A draft stays in this tab only. A change from another client still requires a revision check when you save.
 
 Search for a case-sensitive phrase, filter by status and page through the results. Select a row to read the full question and its latest reason. Choose **New question** to add one. Reopen a resolved question before editing its wording. Each change needs a separate confirmation. The queue returns to the first page with the same filters, so the changed question can move out of view.
 
