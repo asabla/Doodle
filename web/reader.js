@@ -43,7 +43,7 @@ export function openReader(token, project, onClose) {
   element("connection").hidden = true;
   element("project").textContent = project.title;
   element("actions").hidden = false;
-  element("desk").hidden = false;
+  showView("back");
   reader.bind();
   reader.load(true);
   input("filter").focus();
@@ -53,6 +53,21 @@ export function openReader(token, project, onClose) {
     signal: reader.events.signal,
     close: reader.close.bind(reader),
   };
+}
+
+/** @param {"boards"|"back"|"explore"|"questions-open"} view */
+export function showView(view) {
+  for (const button of element("views").querySelectorAll("button")) {
+    if (button.id === view) {
+      button.setAttribute("aria-current", "page");
+    } else {
+      button.removeAttribute("aria-current");
+    }
+  }
+  element("desk").hidden = view !== "back" && view !== "explore";
+  element("studio").hidden = view !== "boards";
+  element("refresh").hidden = view !== "back";
+  element("commands").hidden = view === "boards";
 }
 
 const rowHeight = 68;
@@ -76,6 +91,14 @@ class Reader {
 
   bind() {
     const options = { signal: this.events.signal };
+    element("back").addEventListener(
+      "click",
+      () => {
+        showView("back");
+        this.list.focus();
+      },
+      options,
+    );
     this.filter.addEventListener("input", () => this.applyFilter(), options);
     this.filter.addEventListener(
       "keydown",
@@ -565,7 +588,7 @@ function populate(dialog, query) {
     ["place-note", "Place note"],
     ["place-passage", "Place passage"],
     ["explore", "Search project"],
-    ["back", "Back to notes"],
+    ["back", "Notes"],
     ["phrase", "Focus exact phrase"],
     ["copy", "Copy reference"],
     ["adjust-passage", "Select passage"],

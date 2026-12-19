@@ -102,7 +102,7 @@ test(
     await page.locator("#pos-y").fill("-90");
     await click("Apply");
     await saved(3);
-    await click("Back to reader");
+    await click("Notes");
     await click("Search project");
     await page.getByLabel("Exact phrase").fill("Port engine started.");
     await click("Search");
@@ -195,6 +195,9 @@ test(
     await click("Rename");
     await label("Browser title");
     await page.getByText(/Conflict at revision 14/).waitFor();
+    for (const id of ["back", "explore", "close"]) {
+      assert.ok(await page.locator("#" + id).isDisabled());
+    }
     await click("Save as new canvas");
     await saved(1);
     assert.equal(load(id).document.title, "Changed by CLI");
@@ -215,6 +218,7 @@ test(
     assert.equal(load(copy).revision, 2);
     await click("Retry save");
     await saved(2);
+    assert.ok(await page.locator("#explore").isEnabled());
     const retried = load(copy);
     assert.equal(retried.revision, 2);
     assert.equal(
@@ -238,7 +242,7 @@ test(
     const id = await page.locator("#board-list").inputValue();
     await click("Place here");
     await saved(2);
-    await click("Back to reader");
+    await click("Notes");
     await click("Search project");
     await page.getByLabel("Exact phrase").fill("Port engine started.");
     await click("Search");
@@ -358,7 +362,7 @@ test(
     await click("Open beside");
     await pane.getByText("Shared note · r2").waitFor();
     assert.equal(await pane.locator("p").textContent(), updated);
-    await click("Back to reader");
+    await click("Notes");
     assert.equal(await pane.textContent(), "");
     await click("Search project");
     await page.getByLabel("Exact phrase").fill("Holding position.");
@@ -1256,7 +1260,7 @@ test(
     await click("Redo");
     await saved(4);
     assert.deepEqual(read(), original);
-    await click("Back to reader");
+    await click("Search project");
     assert.ok(await pair.isVisible());
     await click("Unpin passage");
     assert.ok(await pair.isHidden());
@@ -1264,6 +1268,46 @@ test(
     await click("Canvases");
     await saved(4);
     assert.deepEqual(read(), original);
+    assert.deepEqual(errors, []);
+  },
+);
+
+test(
+  "return to the same selection, zoom and undo stack across project views",
+  { timeout: 30000 },
+  async (t) => {
+    const { page, click, label, saved, load, errors } = await setup(t);
+    const active = () => page.locator("#views [aria-current=page]").innerText();
+    assert.equal(await active(), "Notes");
+    await click("Search project");
+    await page.getByLabel("Exact phrase").fill("Holding position.");
+    await click("Search");
+    await page.locator("#hits button").click();
+    await click("Next occurrence");
+    await click("Place passage");
+    await click("New canvas");
+    await label("Watch log");
+    await saved(1);
+    await click("Place here");
+    await saved(2);
+    const id = await page.locator("#board-list").inputValue();
+    await click("Zoom in");
+    const zoom = await page.locator("#scale").textContent();
+    assert.equal(await active(), "Canvases");
+    await page.locator("#explore").press("Enter");
+    assert.equal(await active(), "Search project");
+    assert.equal(await page.locator("#position").textContent(), "2 of 2");
+    await click("Notes");
+    await page.locator("#filter").fill("Station");
+    await click("Canvases");
+    await saved(2);
+    assert.equal(await page.locator("#scale").textContent(), zoom);
+    assert.ok(await page.locator("#read-beside").isVisible());
+    await click("Undo");
+    await saved(3);
+    assert.equal(load(id).document.items.length, 0);
+    await click("Notes");
+    assert.equal(await page.locator("#filter").inputValue(), "Station");
     assert.deepEqual(errors, []);
   },
 );

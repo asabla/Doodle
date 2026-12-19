@@ -1,5 +1,5 @@
 import { PassagePicker } from "./passage-picker.js";
-import { element, input } from "./reader.js";
+import { element, input, showView } from "./reader.js";
 
 /** @typedef {{projectId:string,version:number,id:string,versionId:string,sha256:string,startByte:number,endByte:number}} Locator */
 /** @typedef {{signal:AbortSignal,hasPinnedNote:()=>boolean,close:(reason:string)=>void}} Session */
@@ -270,10 +270,10 @@ function button(id) {
 
 /** @param {boolean} searching */
 function switchView(searching) {
-  for (const id of ["explorer", "current", "explore", "refresh", "notice"]) {
+  for (const id of ["explorer", "current", "notice"]) {
     element(id).hidden = searching;
   }
-  for (const id of ["search-panel", "inspection", "back", "coverage"]) {
+  for (const id of ["search-panel", "inspection", "coverage"]) {
     element(id).hidden = !searching;
   }
   element("divider").setAttribute(
@@ -319,10 +319,16 @@ class Library {
     form.reset();
     this.bindComparison(form);
     element("explore").hidden = false;
+    element("boards").addEventListener(
+      "click",
+      () => this.cancelRestore(),
+      options,
+    );
     this.reset();
     element("explore").addEventListener(
       "click",
       () => {
+        showView("explore");
         switchView(true);
         this.showComparison(true);
         input("phrase").focus();

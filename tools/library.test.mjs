@@ -67,7 +67,7 @@ test(
     assert.equal(result.before, text.slice(0, text.lastIndexOf(result.quote)));
     assert.equal(result.locator.startByte, Buffer.byteLength(result.before));
     assert.equal(await page.locator("#fixed h2").textContent(), "Station H07");
-    await click("Back to notes");
+    await click("Notes");
     await click("Search project");
     assert.equal(await page.locator("#position").textContent(), "2 of 2");
     await page.setViewportSize({ width: 640, height: 420 });
@@ -250,7 +250,7 @@ test(
     assert.equal(pinned.locator.startByte, Buffer.byteLength(prefix));
     assert.equal(pinned.quote, selected);
     assert.equal((await resolveField("#reference")).quote, "Station report");
-    await click("Back to notes");
+    await click("Notes");
     await page.locator("#fixed").getByText("Field question").waitFor();
     assert.ok(await left.isHidden());
     await click("Search project");

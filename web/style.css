@@ -93,8 +93,46 @@ header strong {
   flex: 1;
 }
 #actions {
+  flex: 1 1 auto;
   margin-left: auto;
   flex-wrap: wrap;
+  justify-content: flex-end;
+}
+header:has(#actions:not([hidden])) #project {
+  flex: 0 1 auto;
+  max-width: 22vw;
+}
+#views {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: auto;
+  padding-left: 14px;
+  border-left: 1px solid #58736c;
+}
+#views button {
+  border-color: transparent;
+  color: #d5e8e4;
+}
+#views button[aria-current] {
+  background: #d0f4e9;
+  color: #102e2a;
+}
+@media (width <= 900px) {
+  header {
+    flex-wrap: wrap;
+  }
+  #actions {
+    flex-basis: 100%;
+  }
+  #views {
+    border-left: 0;
+    padding-left: 0;
+    flex-wrap: wrap;
+  }
+  header:has(#actions:not([hidden])) #project {
+    max-width: 60vw;
+  }
 }
 header button {
   background: transparent;
@@ -489,11 +527,6 @@ dialog form {
   background: var(--accent);
   color: var(--paper);
 }
-#explore {
-  background: #8ce5c8;
-  color: #102e2a;
-}
-#explore:hover,
 #query button:hover {
   filter: brightness(0.92);
 }

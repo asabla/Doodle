@@ -33,7 +33,7 @@ Start `doodle serve --project DIR --records --search`. Add `--imports` if you al
 2. Select **Search project**, enter an exact case-sensitive phrase and press Enter. Choose a record type or include earlier versions if needed. The search covers the project independently of the loaded notes. The footer gives the indexed and excluded document counts. Expand the exclusions for up to 100 reasons.
 3. Open an original. Its display name can appear on multiple deliveries. Check the version and capture time. The reader verifies the digest and first occurrence before it enables copying. Use **Previous** and **Next** in the original pane to move between non-overlapping matches. The result list shows the first excerpt.
 4. Choose **Copy reference**. If the clipboard is unavailable, copy the selected JSON. Save the JSON privately and pass it to [doodle passage](search.md#reopen-a-passage). The display shows the first and last included bytes. The JSON end offset is exclusive.
-5. Choose **Back to notes**. Opening search again preserves the current results and selected occurrence in this tab. Changing the query clears the selection. If the project changes between pages, start a new search.
+5. Choose **Notes**. Opening search again preserves the current results and selected occurrence in this tab. Changing the query clears the selection. If the project changes between pages, start a new search.
 
 Source metadata, notes and questions show excerpts. Full passage inspection currently covers searchable UTF-8 originals only. Sessions do not save searches or citations. Closing the reader clears the view. Information copied to the clipboard stays outside Doodle.
 
@@ -51,7 +51,7 @@ Open an original, choose the exact passage and select **Pin passage**. The searc
 
 Use **Go to pinned passage** to return to its highlight. **Copy pinned reference** copies the left selection. **Copy reference** copies the current one. If the browser blocks copying, use the JSON field in that pane. The same actions are available from **Commands**.
 
-**Back to notes** restores any pinned note. Return to search to resume the comparison. **Unpin passage** clears the pinned source. Closing the reader or losing access clears both panes.
+**Notes** restores any pinned note. Return to search to resume the comparison. **Unpin passage** clears the pinned source. Closing the reader or losing access clears both panes.
 
 ## Reopen a comparison
 
@@ -60,3 +60,9 @@ With both selections visible, choose **Save comparison**. Keep the downloaded `d
 Open the same project with library access, choose **Search project**, then **Open comparison**. Both commands also work from **Commands**. Select the unmodified file. Doodle checks both exact versions and byte ranges before replacing either selection. If either check fails, the current pair stays visible. Check the project and the availability of both originals. Starting a new search cancels a pending open.
 
 The file holds two text selections. It cannot grant access, restore search history or replace a missing original. Verification checks the references against the project. It does not authenticate the person who made the file.
+
+## Move between views
+
+The project navigation shows the views available to this tab. Choose **Notes**, **Search project** or **Canvases** directly. The highlighted control marks the current view. Tab to a control and press Enter to use the keyboard.
+
+During this session the reader keeps filters, pins and search selections. Returning to the same canvas checks its revision. An unchanged board retains its camera, selection and undo history. A newer revision loads the current board and starts a fresh undo history. Finish a drawing or cancel it with Escape before leaving. Resolve any pending save before switching views or closing the reader.
