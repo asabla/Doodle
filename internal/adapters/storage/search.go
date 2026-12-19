@@ -204,17 +204,10 @@ func (i *Index) page(result research.Results, stamp []byte, q research.Search) (
 	// Inventory order is stable by record, version rank, and version ID.
 	sort.SliceStable(result.Matches, func(a, b int) bool { return result.Matches[a].Count > result.Matches[b].Count })
 	result.Total = len(result.Matches)
-	start := 0
 
-	if q.Cursor != "" {
-		pos, _, ok := strings.Cut(q.Cursor, ".")
-
-		n, err := strconv.Atoi(pos)
-		if !ok || err != nil || n < 1 || n >= result.Total || !hmac.Equal([]byte(q.Cursor), []byte(i.cursor(stamp, n))) {
-			return research.Results{}, research.ErrCursor
-		}
-
-		start = n
+	start, err := i.pageStart(stamp, q.Cursor)
+	if err != nil || start > 0 && start >= result.Total {
+		return research.Results{}, research.ErrCursor
 	}
 
 	end := min(start+q.Limit, result.Total)
@@ -234,4 +227,19 @@ func (i *Index) cursor(stamp []byte, n int) string {
 	_, _ = mac.Write([]byte(pos))
 
 	return pos + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+}
+
+func (i *Index) pageStart(stamp []byte, cursor string) (int, error) {
+	if cursor == "" {
+		return 0, nil
+	}
+
+	pos, _, ok := strings.Cut(cursor, ".")
+
+	n, err := strconv.Atoi(pos)
+	if !ok || err != nil || n < 1 || !hmac.Equal([]byte(cursor), []byte(i.cursor(stamp, n))) {
+		return 0, research.ErrCursor
+	}
+
+	return n, nil
 }

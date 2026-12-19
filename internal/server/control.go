@@ -216,6 +216,8 @@ func (c *control) operation(a *access, w http.ResponseWriter, r *http.Request) b
 		c.ownerCanvas(a, w, r)
 	case r.URL.Path == passagePath && a.project.Search != nil:
 		a.passage(w, r, func() bool { return c.granted(a, r) })
+	case r.URL.Path == sourcesPath && a.project.Search != nil:
+		a.sources(w, r, func() bool { return c.granted(a, r) })
 	case r.URL.Path == searchPath && a.project.Search != nil:
 		a.search(w, r, func() bool { return c.granted(a, r) }, true)
 	case r.URL.Path == importPath && a.project.Imports != nil:

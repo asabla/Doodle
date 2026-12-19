@@ -37,7 +37,7 @@ The server exposes no source bytes or file paths. The optional [import route](im
 
 ## Allow a tab to search the library
 
-Start `doodle serve --project DIR --records --search`. In a second terminal, use `doodle approve-library OWNER_FILE CODE` only for a tab you intend to trust with the entire searchable project. This grants access to notes, project change metadata, search excerpts from notes, questions and sources, and **complete supported original text**, including older versions. The same ten-minute limit, single approved tab and revocation rules apply.
+Start `doodle serve --project DIR --records --search`. In a second terminal, use `doodle approve-library OWNER_FILE CODE` only for a tab you intend to trust with the entire searchable project. This grants access to notes, project change metadata, the [inventory of original files](search.md#list-imported-originals) including names of unsupported formats, search excerpts from notes, questions and sources, and **complete supported original text**, including older versions. The same ten-minute limit, single approved tab and revocation rules apply.
 
 This command requires both flags and a browser session. The two narrower approval commands keep their existing permissions. Replacing a library tab with a records tab removes library access. Neither tab can import files, rebuild the index or edit records.
 

@@ -43,3 +43,17 @@ The reply includes the locator, display origin, capture time, reader name and ve
 The reader checks the version and bytes again even for a cached search. A newer acquisition does not replace the requested version. An archived source, unavailable original, invalid range or unsupported format fails with exit 1. No nearby passage is substituted. Run `make smoke` to check a repeated phrase across a restart and an incorrect source ID with identical content.
 
 A matching original can also include an optional origin display name of up to 1,024 bytes. Use the version ID and digest for identification. The [browser reader](note-reader.md#search-beside-a-note) shows these matches in pages of 20.
+
+## List imported originals
+
+With `--search`, the owner can send a JSON POST to `/api/v1/sources`. Browser requests also require `--records`, a same-origin request and a [library grant](serve.md#allow-a-tab-to-search-the-library) or a canvas grant that includes library access. Approval exposes inventory metadata for all active acquisitions, even when the text reader cannot open the file.
+
+```json
+{"projectId":"north","name":"","history":false,"limit":20,"cursor":""}
+```
+
+All fields are required. The name filter is a literal, case-sensitive part of the display name, up to 1,024 UTF-8 bytes. Leave it empty to include every name. Pages hold 1 to 100 entries. Results use reverse acquisition order. By default only the newest original per source qualifies, even when an older name matches. Set `history` to true to include earlier versions. Archived sources, sources without an acquisition and derived files are excluded.
+
+The reply contains `version` 1, `projectId`, `total`, `items` and an optional `next`. Each item has `sourceId`, `versionId`, `origin`, `capturedAt`, `size` in bytes, `sha256` and `earlier`. An origin longer than 1,024 bytes is omitted from display as an empty string. Listing reads metadata only. It does not open files, verify bytes or build a search index.
+
+Pass `next` unchanged as the cursor with the same project and filters. A new original, a source record change, a restart or an invalid cursor returns HTTP 409. Restart at the first page. Unrelated note edits do not invalidate the list.

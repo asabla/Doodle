@@ -529,12 +529,41 @@ test(
       if (status === 200) return response.json();
       assert.doesNotMatch(await response.text(), /Harbour/);
     }
+    const list = { projectId, name: "", history: false, limit: 20, cursor: "" };
     for (const name of ["approve", "approve-records"]) {
       const limited = await approve(name);
+      await post("/sources", list, limited, 403);
       await post("/search", q, limited, 403);
       await post("/passage", locator, limited, 403);
     }
     const token = await approve("approve-library");
+    await post("/sources", list, token, 403, "");
+    for (const change of [
+      { projectId: "unrelated" },
+      { limit: 101 },
+      { history: null },
+      { extra: true },
+    ]) {
+      await post("/sources", { ...list, ...change }, token, 400);
+    }
+    await post("/sources", { ...list, cursor: "invalid" }, token, 409);
+    const page = await post("/sources", list, token, 200);
+    assert.deepEqual(page, {
+      version: 1,
+      projectId,
+      total: 1,
+      items: [
+        {
+          sourceId: receipt.sourceId,
+          versionId: receipt.versionId,
+          sha256: receipt.sha256,
+          origin: "stdin",
+          size: receipt.size,
+          capturedAt: receipt.capturedAt,
+          earlier: false,
+        },
+      ],
+    });
     await post("/passage", locator, token, 403, "");
     await post("/search", { ...q, rebuild: true }, token, 403);
     const result = await post("/search", q, token, 200);
@@ -558,6 +587,7 @@ test(
     assert.equal(denied.kind, "error");
     await post("/import", {}, token, 404);
     const replacement = await approve("approve-records");
+    await post("/sources", list, token, 403);
     await post("/search", q, token, 403);
     await post("/passage", locator, replacement, 403);
     await service.stop();
@@ -1037,6 +1067,7 @@ test(
     cli(["approve-questions", owner, grant.code]);
     await post("/api/v1/canvas", grant.token, query, 403);
     await post("/api/v1/passage", grant.token, query, 403);
+    await post("/api/v1/sources", grant.token, query, 403);
     assert.equal(
       (
         await post("/api/v1", grant.token, {
