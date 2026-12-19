@@ -40,6 +40,8 @@ Start `doodle serve --project DIR --records --search`. Add `--imports` if you al
 4. Choose **Copy reference**. If the clipboard is unavailable, copy the selected JSON. Save the JSON privately and pass it to [doodle passage](search.md#reopen-a-passage). The display shows the first and last included bytes. The JSON end offset is exclusive.
 5. Choose **Notes**. Opening search again preserves the current results and selected occurrence in this tab. Changing the query clears the selection. If the project changes between pages, start a new search.
 
+From **Exact phrase**, press Down to return to the open result or the first match. Up, Down, Home and End move through the current page without changing the preview. Enter opens the focused result. Right opens the preview and moves focus into it. Escape returns from the preview to the open result, then to the phrase field. Tab skips the remaining results.
+
 Source metadata, notes and questions show excerpts. Full passage inspection currently covers searchable UTF-8 originals only. Sessions do not save searches or citations. Closing the reader clears the view. Information copied to the clipboard stays outside Doodle.
 
 Run `make library-browser` with the same Chrome or Chromium installation as `make web-browser`. The test starts the packaged server in a temporary project, imports the North Sound log and checks the second occurrence of “Holding position.” against the original bytes with the CLI. It also checks a changed response, an excluded file, stale pagination and revocation.

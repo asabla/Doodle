@@ -289,6 +289,81 @@ export function enableLibrary(token, project, session) {
   return () => ({ current: library.selection, pinned: library.pinned.locator });
 }
 
+/** @param {{signal:AbortSignal}} options */
+function bindResultKeys(options) {
+  const hits = element("hits");
+  const phrase = input("phrase");
+  const preview = element("original");
+  const current = () =>
+    Array.from(hits.querySelectorAll("button")).find((row) =>
+      row.hasAttribute("aria-current"),
+    );
+  phrase.addEventListener(
+    "keydown",
+    (event) => {
+      const row = current() ?? hits.querySelector("button");
+      if (event.key === "ArrowDown" && row && !event.isComposing) {
+        event.preventDefault();
+        row.focus();
+      }
+    },
+    options,
+  );
+
+  // The result page takes one Tab stop. Browsing rows leaves the open passage intact.
+  hits.addEventListener(
+    "focusin",
+    (event) => {
+      if (event.target instanceof HTMLButtonElement) {
+        for (const row of hits.querySelectorAll("button")) {
+          row.tabIndex = row === event.target ? 0 : -1;
+        }
+      }
+    },
+    options,
+  );
+  hits.addEventListener(
+    "keydown",
+    (event) => {
+      const row = event.target;
+      if (
+        !(row instanceof HTMLButtonElement) ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey
+      ) {
+        return;
+      }
+      const target = new Map([
+        ["ArrowUp", row.previousElementSibling ?? row],
+        ["ArrowDown", row.nextElementSibling ?? row],
+        ["Home", hits.firstElementChild],
+        ["End", hits.lastElementChild],
+        ["Escape", phrase],
+        ["ArrowRight", preview],
+      ]).get(event.key);
+      if (target instanceof HTMLElement) {
+        event.preventDefault();
+        if (target === preview && row !== current()) {
+          row.click();
+        }
+        target.focus();
+      }
+    },
+    options,
+  );
+  preview.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        (current() ?? phrase).focus();
+      }
+    },
+    options,
+  );
+}
+
 class Library {
   /** @type {AbortController|undefined} */ opening;
   /** @type {AbortController|undefined} */ pending;
@@ -318,6 +393,7 @@ class Library {
     }
     form.reset();
     this.bindComparison(form);
+    bindResultKeys(options);
     element("explore").hidden = false;
     element("boards").addEventListener(
       "click",
@@ -735,6 +811,7 @@ class Library {
         excerpt.prepend("…");
       }
       row.type = "button";
+      row.tabIndex = hits.childElementCount ? -1 : 0;
       row.append(name, excerpt);
       row.addEventListener("click", () => {
         hits.querySelector("[aria-current]")?.removeAttribute("aria-current");
