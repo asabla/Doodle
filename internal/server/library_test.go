@@ -13,6 +13,11 @@ import (
 
 type revokedSearch struct{ revoke func() }
 
+func (s revokedSearch) ReadImage(context.Context, research.ImageLocator) (research.ImageView, error) {
+	s.revoke()
+	return research.ImageView{Pixels: []byte("private")}, nil
+}
+
 func (s revokedSearch) Sources(context.Context, research.SourceQuery) (research.SourcePage, error) {
 	s.revoke()
 	return research.SourcePage{Project: "private"}, nil
@@ -30,6 +35,7 @@ func (s revokedSearch) Passage(context.Context, research.TextLocator) (research.
 
 func TestRevocationDuringLibraryRead(t *testing.T) {
 	for path, body := range map[string]string{
+		imagePath:   `{"projectId":"north","version":1,"id":"s","versionId":"v","sha256":"` + strings.Repeat("a", 64) + `"}`,
 		sourcesPath: `{"projectId":"north","name":"","history":false,"limit":10,"cursor":""}`,
 		searchPath:  `{"projectId":"north","phrase":"text","kind":"","limit":5,"history":false,"cursor":"","rebuild":false}`,
 		passagePath: `{"projectId":"north","version":1,"id":"s","versionId":"v","sha256":"` + strings.Repeat("a", 64) + `","startByte":1,"endByte":2}`,
@@ -37,6 +43,7 @@ func TestRevocationDuringLibraryRead(t *testing.T) {
 		a := &access{now: time.Now, project: Project{ID: "north"}}
 		revoked := false
 		a.project.Search = revokedSearch{func() { a.revoke(); revoked = true }}
+		a.project.Images = revokedSearch{func() { a.revoke(); revoked = true }}
 		app := handler(local, "dev", a)
 
 		code, token := requestCode(t, app)

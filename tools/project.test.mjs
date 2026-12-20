@@ -1,3 +1,4 @@
+import { gridPNG } from "./image-fixture.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
@@ -1268,5 +1269,92 @@ test(
     failed(["sources", owner, "unrelated"]);
     failed(["sources", owner, id, "--limit", "0"]);
     await service.stop();
+  },
+);
+
+test(
+  "only opted-in library clients can read verified stored pixels",
+  { timeout: 20000 },
+  async (t) => {
+    const opts = await workspace(t);
+    const binary = join(opts.cwd, "doodle");
+    await copyFile("bin/doodle", binary);
+    const flags = ["--records", "--search", "--imports"];
+    const first = await start(t, binary, opts, "--create", "Images", ...flags);
+    const cli = (args, input) =>
+      execFileSync(binary, args, {
+        ...opts,
+        input,
+        encoding: "utf8",
+        timeout: 5000,
+      });
+    const projectId = JSON.parse(cli(["status", first.owner])).id;
+    const receipt = JSON.parse(
+      cli(["add", first.owner, projectId, "original", "-"], gridPNG()),
+    ).entries[0].receipt;
+    const locator = {
+      version: 1,
+      projectId,
+      id: receipt.sourceId,
+      versionId: receipt.versionId,
+      sha256: receipt.sha256,
+    };
+    async function approve({ owner, url }, command) {
+      const pair = await (
+        await fetch(new URL("/api/session", url), {
+          method: "POST",
+          headers: { Origin: url.origin },
+        })
+      ).json();
+      cli([command, owner, pair.code]);
+      return pair.token;
+    }
+    async function request({ url }, token, body, status, origin = url.origin) {
+      const response = await fetch(new URL("/api/v1/image", url), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: origin,
+          Authorization: "Bearer " + token,
+        },
+        body: JSON.stringify(body),
+      });
+      assert.equal(response.status, status);
+      const raw = await response.text();
+      assert.doesNotMatch(raw, /private-coordinates/);
+      if (status !== 200) {
+        assert.doesNotMatch(raw, /rgba/);
+        return;
+      }
+      return JSON.parse(raw);
+    }
+    await request(first, await approve(first, "approve-library"), locator, 404);
+    await first.stop();
+    const live = await start(t, binary, opts, ...flags, "--images");
+    for (const scope of ["approve", "approve-records"]) {
+      await request(live, await approve(live, scope), locator, 403);
+    }
+    const token = await approve(live, "approve-library");
+    await request(live, token, locator, 403, "https://other.invalid");
+    await request(live, token, { ...locator, x: 1 }, 400);
+    await request(live, token, { ...locator, projectId: "unrelated" }, 400);
+    await request(
+      live,
+      token,
+      { ...locator, x: 5, y: 2, width: 2, height: 1 },
+      422,
+    );
+    const crop = { ...locator, x: 2, y: 1, width: 2, height: 1 };
+    const result = await request(live, token, crop, 200);
+    assert.deepEqual(result.locator, crop);
+    assert.equal(result.originalWidth, 6);
+    assert.equal(result.originalHeight, 4);
+    assert.deepEqual(
+      [...Buffer.from(result.rgba, "base64")],
+      [2, 1, 81, 255, 3, 1, 81, 255],
+    );
+    cli(["revoke", live.owner]);
+    await request(live, token, locator, 403);
+    await live.stop();
   },
 );

@@ -27,9 +27,10 @@ type SourceVersion struct {
 }
 
 type SourcePage struct {
-	Version int             `json:"version"`
-	Project string          `json:"projectId"`
-	Total   int             `json:"total"`
-	Items   []SourceVersion `json:"items"`
-	Next    string          `json:"next,omitempty"`
+	ImageReader bool            `json:"imageReader,omitempty"`
+	Version     int             `json:"version"`
+	Project     string          `json:"projectId"`
+	Total       int             `json:"total"`
+	Items       []SourceVersion `json:"items"`
+	Next        string          `json:"next,omitempty"`
 }
