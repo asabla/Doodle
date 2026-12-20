@@ -72,6 +72,7 @@ export function sourcePage(value, project, index, limit) {
     throw new Error("Invalid source page");
   }
   return {
+    images: page.imageReader === true,
     total,
     next,
     items: entries.map((item) => sourceItem(item, project)),

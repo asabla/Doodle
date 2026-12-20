@@ -1,3 +1,4 @@
+import { imageIdentity, imageView, region, verifyImage } from "./image-view.js";
 import { sourceMode, sourcePage, sourceRow } from "./source-list.js";
 import { readSearch, saveSearch } from "./search-file.js";
 import { PassagePicker } from "./passage-picker.js";
@@ -51,8 +52,8 @@ function identifier(value) {
   return id;
 }
 
-/** @param {unknown} value @param {string} projectId @returns {Locator} */
-function savedLocator(value, projectId) {
+/** @param {unknown} value @param {string} projectId */
+function savedIdentity(value, projectId) {
   const row = object(value);
   const locator = {
     version: 1,
@@ -60,15 +61,26 @@ function savedLocator(value, projectId) {
     id: identifier(row.id),
     versionId: identifier(row.versionId),
     sha256: string(row.sha256),
-    startByte: number(row.startByte),
-    endByte: number(row.endByte),
   };
   if (
     row.version !== 1 ||
     locator.projectId !== projectId ||
-    !/^[a-f0-9]{64}$/.test(locator.sha256) ||
-    locator.startByte >= locator.endByte
+    !/^[a-f0-9]{64}$/.test(locator.sha256)
   ) {
+    throw new Error("Invalid original");
+  }
+  return locator;
+}
+
+/** @param {unknown} value @param {string} projectId @returns {Locator} */
+function savedLocator(value, projectId) {
+  const row = object(value);
+  const locator = {
+    ...savedIdentity(row, projectId),
+    startByte: number(row.startByte),
+    endByte: number(row.endByte),
+  };
+  if (locator.startByte >= locator.endByte) {
     throw new Error("Invalid selection");
   }
   return locator;
@@ -80,8 +92,11 @@ export function readReference(raw, project) {
     throw new Error("Reference too large");
   }
   const row = object(JSON.parse(raw));
-  const locator = savedLocator(row, project);
-  // All seven values are integers or whitespace-free tokens. Compare the
+  const locator =
+    "width" in row
+      ? { ...savedIdentity(row, project), ...region(row) }
+      : savedLocator(row, project);
+  // All values are integers or whitespace-free tokens. Compare the
   // input in its own key order to catch duplicate keys and rounded numbers.
   if (
     Object.keys(row).length !== Object.keys(locator).length ||
@@ -746,6 +761,7 @@ class Library {
       field.value = "";
       status.textContent = "";
       field.readOnly = submit.disabled = false;
+      submit.textContent = "Show passage";
     };
     button("open-reference").addEventListener(
       "click",
@@ -763,6 +779,9 @@ class Library {
       "input",
       () => {
         status.textContent = "";
+        submit.textContent = field.value.includes('"width"')
+          ? "Show region"
+          : "Show passage";
       },
       options,
     );
@@ -774,7 +793,7 @@ class Library {
           locator = readReference(field.value, this.project);
         } catch {
           status.textContent =
-            "Paste a valid passage reference from this project.";
+            "Paste a valid passage or region reference from this project.";
           field.focus();
           return;
         }
@@ -782,18 +801,31 @@ class Library {
         const { signal } = opening;
         status.textContent = "Checking the original…";
         field.readOnly = submit.disabled = true;
-        this.resolve(locator, signal)
+        const openingSource =
+          "width" in locator
+            ? this.resolveImage(locator, signal, locator)
+            : this.resolve(locator, signal);
+        openingSource
           .then((source) => {
             if (!signal.aborted) {
               close();
-              this.showReference(source);
+              if (source instanceof DocumentFragment) {
+                this.pending?.abort();
+                element("hits")
+                  .querySelector("[aria-current]")
+                  ?.removeAttribute("aria-current");
+                this.showImage(source);
+                element("original").focus();
+              } else {
+                this.showReference(source);
+              }
             }
           })
           .catch(() => {
             if (!signal.aborted) {
               field.readOnly = submit.disabled = false;
               status.textContent =
-                "Cannot verify this passage. Check the version and the original file.";
+                "Cannot verify this reference. Check the version and the original file.";
               field.focus();
             }
           });
@@ -1013,6 +1045,12 @@ class Library {
         "Library access ended. Request a new code and use approve-library.",
       );
     }
+    if (response.status === 404 && route === "passage") {
+      throw new Error("No text reader");
+    }
+    if (response.status === 429) {
+      throw new Error("busy");
+    }
     if (response.status === 409) {
       throw new Error("stale");
     }
@@ -1130,11 +1168,13 @@ class Library {
     element("coverage").textContent = "Source inventory · Newest first";
     this.clear(
       page.items.length
-        ? "Select a file to read its original text."
+        ? "Select a file to inspect the original."
         : "No originals found. Check the name filter or import files from the CLI.",
     );
     for (const item of page.items) {
-      this.addResult(sourceRow(item), () => this.openOriginal(item.locator));
+      this.addResult(sourceRow(item), () =>
+        this.openOriginal(item.locator, page.images),
+      );
     }
     this.finishPage(index, page.next);
   }
@@ -1173,11 +1213,51 @@ class Library {
     }
   }
 
-  /** @param {Locator} locator */
-  openOriginal(locator) {
+  /** @param {import("./image-view.js").Identity} locator @param {AbortSignal} signal @param {import("./image-view.js").Region} [selected] */
+  async resolveImage(locator, signal, selected) {
+    const data = await this.request("image", imageIdentity(locator), signal);
+    signal.throwIfAborted();
+    const verified = await verifyImage(data, locator, selected);
+    signal.throwIfAborted();
+    return imageView(verified);
+  }
+
+  /** @param {DocumentFragment} view */
+  showImage(view) {
+    this.clear("");
+    element("material").textContent = "Image";
+    element("original").replaceChildren(view);
+  }
+
+  /** @param {Locator} locator @param {AbortSignal} signal */
+  tryImage(locator, signal) {
+    this.resolveImage(locator, signal)
+      .then((view) => {
+        if (!signal.aborted) {
+          this.showImage(view);
+        }
+      })
+      .catch((error) => {
+        if (!signal.aborted) {
+          this.clear(
+            error instanceof Error && error.message === "busy"
+              ? "Image reader busy. Open the file again."
+              : "Cannot open this original. Check the format, image limits and version.",
+          );
+        }
+      });
+  }
+
+  /** @param {Locator} locator @param {boolean} images */
+  openOriginal(locator, images) {
     this.pending?.abort();
     this.clear("Verifying original…");
-    if (locator.endByte === 0 || locator.endByte > 1024 * 1024) {
+    const canReadImage =
+      images && locator.endByte > 0 && locator.endByte <= 8 * 1024 * 1024;
+    if (
+      locator.endByte === 0 ||
+      (locator.endByte > 1024 * 1024 && !canReadImage)
+    ) {
       element("original").textContent =
         locator.endByte === 0
           ? "This file is empty."
@@ -1186,6 +1266,10 @@ class Library {
     }
     this.pending = new AbortController();
     const { signal } = this.pending;
+    if (locator.endByte > 1024 * 1024) {
+      this.tryImage(locator, signal);
+      return;
+    }
     this.resolve(locator, signal)
       .then((source) => {
         if (signal.aborted) {
@@ -1202,8 +1286,15 @@ class Library {
         renderOriginal(element("original"), this.source, 0, 0);
         element("browse-select").hidden = false;
       })
-      .catch(() => {
-        if (!signal.aborted) {
+      .catch((error) => {
+        if (
+          !signal.aborted &&
+          canReadImage &&
+          error instanceof Error &&
+          error.message === "No text reader"
+        ) {
+          this.tryImage(locator, signal);
+        } else if (!signal.aborted) {
           this.clear(
             "Cannot open this original. The file may be unavailable, unsupported or no longer verifiable.",
           );

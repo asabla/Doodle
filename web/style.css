@@ -1104,3 +1104,87 @@ dialog form {
   white-space: pre-wrap;
   margin-top: 6px;
 }
+
+#original:has(.image-view) {
+  padding: 0;
+}
+#original .image-view {
+  display: grid;
+  grid-template-rows: auto minmax(150px, 1fr) auto;
+  max-width: none;
+  height: 100%;
+  font: 13px/1.5 system-ui;
+}
+.image-info,
+.image-region {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 14px;
+}
+.image-info {
+  justify-content: space-between;
+}
+.image-info div {
+  min-width: 0;
+}
+.image-info small {
+  display: block;
+}
+.image-scroll {
+  display: flex;
+  container-type: size;
+  overflow: auto;
+  background-color: var(--soft);
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 12px 12px;
+}
+.image-plane {
+  flex: none;
+  position: relative;
+  margin: auto;
+  width: min(100cqw, calc(100cqh * var(--aspect)));
+}
+.image-plane canvas {
+  display: block;
+  width: 100%;
+  cursor: crosshair;
+  touch-action: none;
+}
+.image-outline {
+  position: absolute;
+  pointer-events: none;
+  outline: 2px solid #ffd144;
+  outline-offset: -2px;
+  box-shadow: 0 0 0 1px #34260b;
+}
+.image-region span,
+.image-region textarea {
+  width: 100%;
+}
+.image-region span {
+  color: var(--sub);
+}
+.image-region output:empty {
+  display: none;
+}
+.image-region input,
+.image-info select,
+.image-region textarea {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 5px;
+}
+.image-region input {
+  width: 5rem;
+}
+.image-region label {
+  white-space: nowrap;
+}
+.image-region button {
+  background: var(--accent);
+  color: var(--paper);
+}

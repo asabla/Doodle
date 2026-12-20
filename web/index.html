@@ -691,16 +691,69 @@
         <button type="submit" id="submit-label">Save</button>
       </form>
     </dialog>
+    <template id="image-template">
+      <div class="image-view">
+        <div class="image-info">
+          <div><strong></strong><small></small></div>
+          <label
+            >Zoom
+            <select aria-label="Image zoom">
+              <option value="fit">Fit</option>
+              <option value="1">100%</option>
+              <option value="2">200%</option>
+              <option value="4">400%</option>
+              <option value="8">800%</option>
+            </select></label
+          >
+        </div>
+        <section class="image-scroll" aria-label="Image viewport" tabindex="0">
+          <div class="image-plane">
+            <canvas role="img" aria-label="Original image"></canvas>
+            <div class="image-outline"></div>
+          </div>
+        </section>
+        <div class="image-region">
+          <span>Drag to select or enter pixels from the top left.</span>
+          <label
+            >X <input type="number" name="x" aria-label="Region X" min="0"
+          /></label>
+          <label
+            >Y <input type="number" name="y" aria-label="Region Y" min="0"
+          /></label>
+          <label
+            >Width
+            <input type="number" name="width" aria-label="Region width" min="1"
+          /></label>
+          <label
+            >Height
+            <input
+              type="number"
+              name="height"
+              aria-label="Region height"
+              min="1"
+          /></label>
+          <button type="button">Copy region</button>
+          <output></output>
+          <textarea
+            aria-label="Image reference JSON"
+            readonly
+            hidden
+            rows="2"
+            spellcheck="false"
+          ></textarea>
+        </div>
+      </div>
+    </template>
     <dialog id="reference-dialog" aria-labelledby="reference-title">
       <h2 id="reference-title">Open reference</h2>
       <p id="reference-help">
-        Paste the JSON from Copy reference. Doodle checks the original version
-        before it opens the passage.
+        Paste the JSON from Copy reference or Copy region. Image regions require
+        the server option --images.
       </p>
       <textarea
         id="reference-text"
         rows="7"
-        aria-label="Passage reference"
+        aria-label="Passage reference or image region"
         aria-describedby="reference-help"
         autocomplete="off"
         spellcheck="false"
