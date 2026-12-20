@@ -21,3 +21,17 @@ The reader `doodle.rgba8.stored.v1` uses the Go PNG and JPEG decoders. It checks
 The reply includes the resolved `locator`, `originalWidth`, `originalHeight`, `format`, `reader`, display name `origin` and `capturedAt`. Decode `rgba` from standard base64. It contains four bytes per selected pixel in row order, red first, with straight alpha and no row padding. Fully transparent pixels have zero RGB. Check `pixelSha256` against these decoded bytes. The locator digest covers the original file. The response omits embedded metadata.
 
 The limits are 8 MiB of input, 8,192 pixels per axis and 4,194,304 pixels in the original, even for small crops. Animated PNGs are unsupported. One image response can be active per server. A busy reader returns HTTP 429. A disabled reader or unavailable source returns 404, invalid fields 400, an unsupported or damaged format 415 and an invalid rectangle 422. No fallback version is used.
+
+## Use a headless client
+
+Start with `--headless --search --images` and supply one image locator on standard input. The default reply contains the pixels and their source reference. The following example uses jq and the first listed version. Check that the selected entry is the intended image.
+
+```sh
+doodle sources "$OWNER" "$PROJECT" --limit 1 |
+  jq '.projectId as $projectId | .items[0] | {version:1,$projectId,id:.sourceId,versionId,sha256}' > image.json
+doodle image "$OWNER" < image.json > pixels.json
+jq '. + {x:2,y:1,width:2,height:1}' image.json |
+  doodle image "$OWNER" --png > detail.png
+```
+
+With `--png`, the CLI writes a new PNG containing only the selected pixels. Save the reference separately. The PNG has no embedded source metadata or locator and cannot prove which delivery it came from. Protect the file and JSON like other project material. Always check the exit code before using redirected output.

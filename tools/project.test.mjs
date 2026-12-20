@@ -1358,3 +1358,95 @@ test(
     await live.stop();
   },
 );
+
+test(
+  "a headless client requests an exact region and a metadata-free PNG",
+  { timeout: 20000 },
+  async (t) => {
+    const opts = await workspace(t);
+    const binary = join(opts.cwd, "doodle");
+    await copyFile("bin/doodle", binary);
+    const service = await start(
+      t,
+      binary,
+      opts,
+      "--create",
+      "Images",
+      "--headless",
+      "--search",
+      "--images",
+      "--imports",
+    );
+    const { owner } = service;
+    const cli = (args, input) =>
+      execFileSync(binary, args, { ...opts, input, timeout: 5000 });
+    const projectId = JSON.parse(cli(["status", owner])).id;
+    const add = (key) =>
+      JSON.parse(cli(["add", owner, projectId, key, "-"], gridPNG())).entries[0]
+        .receipt;
+    const original = add("photo");
+    const other = add("copy");
+    const list = JSON.parse(cli(["sources", owner, projectId]));
+    assert.equal(list.imageReader, true);
+    const locator = {
+      version: 1,
+      projectId,
+      id: original.sourceId,
+      versionId: original.versionId,
+      sha256: original.sha256,
+    };
+    const image = ["image", owner];
+    const whole = JSON.parse(cli(image, JSON.stringify(locator)));
+    assert.deepEqual(whole.locator, {
+      ...locator,
+      x: 0,
+      y: 0,
+      width: 6,
+      height: 4,
+    });
+    const crop = { ...locator, x: 3, y: 2, width: 2, height: 1 };
+    const json = JSON.parse(cli(image, JSON.stringify(crop)));
+    assert.deepEqual(json.locator, crop);
+    assert.deepEqual(
+      [...Buffer.from(json.rgba, "base64")],
+      [3, 2, 81, 255, 4, 2, 81, 255],
+    );
+    const png = cli([...image, "--png"], JSON.stringify(crop));
+    assert.deepEqual(
+      png.subarray(0, 8),
+      Buffer.from("89504e470d0a1a0a", "hex"),
+    );
+    assert.equal(png.readUInt32BE(16), 2);
+    assert.equal(png.readUInt32BE(20), 1);
+    assert.ok(!png.includes("private-coordinates"));
+    const derived = JSON.parse(cli(["add", owner, projectId, "crop", "-"], png))
+      .entries[0].receipt;
+    const roundTrip = JSON.parse(
+      cli(
+        image,
+        JSON.stringify({
+          ...locator,
+          id: derived.sourceId,
+          versionId: derived.versionId,
+          sha256: derived.sha256,
+        }),
+      ),
+    );
+    assert.equal(roundTrip.rgba, json.rgba);
+    for (const input of [
+      { ...crop, versionId: other.versionId },
+      { ...crop, width: 4 },
+      { ...locator, x: 0 },
+      { ...crop, extra: "private" },
+    ]) {
+      const failed = spawnSync(binary, [...image, "--png"], {
+        ...opts,
+        input: JSON.stringify(input),
+      });
+      assert.equal(failed.status, 1);
+      assert.equal(failed.stdout.length, 0);
+      assert.doesNotMatch(failed.stderr.toString(), /private|coordinates/);
+    }
+    await service.stop();
+  },
+);

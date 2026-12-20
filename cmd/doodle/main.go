@@ -14,7 +14,7 @@ import (
 	"github.com/asabla/Doodle/internal/server"
 )
 
-const usage = "usage: doodle version | licenses | serve [--port 0] [--project DIR [--create TITLE] [--restricted] [--headless] [--records] [--imports] [--search [--images]] [--canvases]] | status OWNER_FILE | approve OWNER_FILE CODE | approve-records OWNER_FILE CODE | approve-questions OWNER_FILE CODE | approve-library OWNER_FILE CODE | approve-canvas OWNER_FILE CODE | approve-links OWNER_FILE CODE | approve-manage-links OWNER_FILE CODE | revoke OWNER_FILE | config show|reset|revoke\n" + recordUsage + "\n" + importUsage + "\n" + sourcesUsage + "\n" + searchUsage + "\n" + passageUsage + "\n" + canvasUsage + "\ndoodle questions OWNER_FILE < request.json"
+const usage = "usage: doodle version | licenses | serve [--port 0] [--project DIR [--create TITLE] [--restricted] [--headless] [--records] [--imports] [--search [--images]] [--canvases]] | status OWNER_FILE | approve OWNER_FILE CODE | approve-records OWNER_FILE CODE | approve-questions OWNER_FILE CODE | approve-library OWNER_FILE CODE | approve-canvas OWNER_FILE CODE | approve-links OWNER_FILE CODE | approve-manage-links OWNER_FILE CODE | revoke OWNER_FILE | config show|reset|revoke\n" + recordUsage + "\n" + importUsage + "\n" + sourcesUsage + "\n" + searchUsage + "\n" + imageUsage + "\n" + passageUsage + "\n" + canvasUsage + "\ndoodle questions OWNER_FILE < request.json"
 
 //go:embed NOTICES.txt
 var notices string
@@ -54,6 +54,8 @@ func run(args []string, out io.Writer) error {
 		return ingest(args, os.Stdin, out)
 	case "canvas", "questions":
 		return projectRequest(args, os.Stdin, out)
+	case "image":
+		return readImage(args, os.Stdin, out)
 	case "passage":
 		return passage(args, os.Stdin, out)
 	case "sources":
