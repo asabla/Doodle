@@ -38,6 +38,14 @@ Leave **File name contains** empty to list all names. Enter part of a name and p
 
 Select a row to read the verified text. An unsupported, empty or oversized file still appears in the list. Choose **Select passage** to find and mark the range to cite. Opening the original alone creates no selection. Pin the passage to keep it in view while paging through other files. **Search text** restores the previous phrase. Saved searches apply to text queries.
 
+## Inspect an image region
+
+Start the server with `--records --search --images` and request library access. In **Browse sources**, choose a supported PNG or JPEG. The reader shows the stored pixels without camera rotation. Check the version and [reader limits](image-reader.md) before comparing the picture with a camera view.
+
+Choose **Fit** or a zoom level. Scroll the viewport to inspect a magnified image. Drag across the image in either direction to select a rectangle. Both endpoint pixels are included. For keyboard access, enter X, Y, width and height in original pixels. The first pixel is at (0, 0). Invalid bounds disable copying.
+
+**Copy region** copies a reference. Use **Open reference** and **Show region** to check it against the full image. Reopening checks the original identity, pixel digest and bounds before replacing the current view. An image can sit beside a pinned passage. Text placement and saved passage comparisons do not accept regions.
+
 ## Search beside a note
 
 Start `doodle serve --project DIR --records --search`. Add `--imports` if you also need to [import material](imports.md) from the CLI. Select **Request library access**, then use [library approval](serve.md#allow-a-tab-to-search-the-library) in the terminal. Choose **Check approval**. This gives the tab access to search results and complete supported original text.
@@ -84,7 +92,7 @@ Choose **Open search** in the same project and select the unmodified file. This 
 
 Choose **Search project**, then **Open reference**. Paste the JSON from **Copy reference** or **Copy pinned reference**. Choose **Show passage**. Doodle checks the project, original version, digest and byte range before replacing the current passage. The search results and any pinned passage stay in place. Escape cancels the request. If verification fails, the current passage stays open.
 
-The reader accepts a single reference up to 4,096 characters long. Paste only the locator from a CLI passage reply. Keep the JSON private. Closing the dialog clears its text and leaves your clipboard alone.
+The reader accepts one text or image region reference up to 4,096 characters long. Paste only the locator from a CLI passage reply. Keep the JSON private. Closing the dialog clears its text and leaves your clipboard alone.
 
 ## Reopen a comparison
 

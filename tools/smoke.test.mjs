@@ -64,6 +64,7 @@ test(
       "reader.js",
       "library.js",
       "source-list.js",
+      "image-view.js",
       "search-file.js",
       "passage-picker.js",
       "status.js",

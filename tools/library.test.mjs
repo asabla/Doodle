@@ -1,3 +1,4 @@
+import { gridPNG } from "./image-fixture.mjs";
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { workspace } from "./workspace.mjs";
@@ -972,6 +973,106 @@ test(
       await page.locator("#original mark").textContent(),
       result.quote,
     );
+    assert.deepEqual(errors, []);
+  },
+);
+
+test(
+  "inspect a measured image region and reopen it in the full raster",
+  { timeout: 45000 },
+  async (t) => {
+    const { browser, owner, url, command } = await browserProject(t, [
+      "--images",
+    ]);
+    const project = JSON.parse(command(["status", owner])).id;
+    const receipt = JSON.parse(
+      command(["add", owner, project, "grid", "-"], gridPNG(120, 80)),
+    ).entries[0].receipt;
+    const page = await browser.newPage({
+      viewport: { width: 1360, height: 840 },
+    });
+    page.setDefaultTimeout(5000);
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, "clipboard", { value: undefined }),
+    );
+    const click = (name) =>
+      page.getByRole("button", { name, exact: true }).click();
+    await page.goto(url);
+    await click("Request library access");
+    await page.getByText(/approve-library OWNER_FILE/).waitFor();
+    const code = (await page.locator("#message").innerText()).match(
+      /OWNER_FILE (\w+)/,
+    )[1];
+    command(["approve-library", owner, code]);
+    await click("Check approval");
+    await click("Search project");
+    await click("Browse sources");
+    await page.locator("#hits button").first().click();
+    const canvas = page.locator("#original canvas");
+    await canvas.waitFor();
+    assert.deepEqual(
+      await canvas.evaluate((c) => [
+        ...c.getContext("2d").getImageData(22, 18, 1, 1).data,
+      ]),
+      [22, 18, 81, 255],
+    );
+    assert.ok(await page.locator("#copy").isHidden());
+    await page.getByLabel("Image zoom").selectOption("4");
+    const box = await canvas.boundingBox();
+    assert.equal(box.width, 480);
+    await page.mouse.move(box.x + 4 * 22 + 2, box.y + 4 * 18 + 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 4 * 12 + 2, box.y + 4 * 8 + 2, { steps: 5 });
+    await page.mouse.up();
+    await click("Copy region");
+    const field = page.getByLabel("Image reference JSON");
+    const raw = await field.inputValue();
+    const locator = JSON.parse(raw);
+    assert.deepEqual(locator, {
+      version: 1,
+      projectId: project,
+      id: receipt.sourceId,
+      versionId: receipt.versionId,
+      sha256: receipt.sha256,
+      x: 12,
+      y: 8,
+      width: 11,
+      height: 11,
+    });
+    await page.getByLabel("Region width").fill("200");
+    assert.ok(
+      await page.getByRole("button", { name: "Copy region" }).isDisabled(),
+    );
+    await page.getByLabel("Region width").fill("6");
+    await click("Copy region");
+    assert.equal(JSON.parse(await field.inputValue()).width, 6);
+    await click("Search text");
+    await click("Open reference");
+    await page.locator("#reference-text").fill(raw);
+    await click("Show region");
+    await canvas.waitFor();
+    await page.setViewportSize({ width: 1081, height: 740 });
+    assert.equal(await page.getByLabel("Region width").inputValue(), "11");
+    assert.equal(await page.getByLabel("Region X").inputValue(), "12");
+    await click("Copy region");
+    assert.deepEqual(JSON.parse(await field.inputValue()), locator);
+    await click("Open reference");
+    await page
+      .locator("#reference-text")
+      .fill(JSON.stringify({ ...locator, x: 114 }));
+    await click("Show region");
+    await page.getByText(/Cannot verify/).waitFor();
+    await page.keyboard.press("Escape");
+    assert.equal(await page.getByLabel("Region X").inputValue(), "12");
+    await click("Open reference");
+    await page.locator("#reference-text").fill(raw);
+    command(["revoke", owner]);
+    await click("Show region");
+    await page.getByText(/access ended/i).waitFor();
+    assert.equal(await canvas.count(), 0);
+    assert.equal(await page.locator("#reference-text").inputValue(), "");
     assert.deepEqual(errors, []);
   },
 );
