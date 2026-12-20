@@ -236,9 +236,22 @@ test(
     assert.ok((await list.getByRole("row").count()) < 40);
 
     await press("Home");
-    const pageSize = Math.floor(
-      (await list.boundingBox()).height / (await first.boundingBox()).height,
-    );
+    // A scroll event can replace all virtual rows between locator calls.
+    // Read both rectangles in the same browser task, using the active ID.
+    const metrics = await list.evaluate((grid) => {
+      const row = grid.querySelector('[aria-selected="true"]');
+      if (!row) {
+        throw new Error("Missing selected row after Home");
+      }
+      return {
+        id: row.id,
+        viewport: grid.getBoundingClientRect().height,
+        row: row.getBoundingClientRect().height,
+      };
+    });
+    assert.equal(metrics.id, firstID);
+    assert.ok(metrics.row > 0 && metrics.viewport >= metrics.row);
+    const pageSize = Math.floor(metrics.viewport / metrics.row);
     await press("PageDown");
     const target = list.getByRole("row", {
       name: "Station " + pageSize,
