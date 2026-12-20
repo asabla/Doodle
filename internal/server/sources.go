@@ -49,6 +49,8 @@ func (a *access) sources(w http.ResponseWriter, r *http.Request, allowed func() 
 		w.WriteHeader(http.StatusInternalServerError)
 	default:
 		w.Header().Set("Content-Type", "application/json")
+
+		page.ImageReader = a.project.Images != nil
 		_ = json.NewEncoder(w).Encode(page)
 	}
 }

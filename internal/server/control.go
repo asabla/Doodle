@@ -214,16 +214,29 @@ func (c *control) operation(a *access, w http.ResponseWriter, r *http.Request) b
 		c.ownerQuestions(a, w, r)
 	case r.URL.Path == canvasPath && a.project.Canvases != nil:
 		c.ownerCanvas(a, w, r)
-	case r.URL.Path == passagePath && a.project.Search != nil:
-		a.passage(w, r, func() bool { return c.granted(a, r) })
-	case r.URL.Path == sourcesPath && a.project.Search != nil:
-		a.sources(w, r, func() bool { return c.granted(a, r) })
-	case r.URL.Path == searchPath && a.project.Search != nil:
-		a.search(w, r, func() bool { return c.granted(a, r) }, true)
 	case r.URL.Path == importPath && a.project.Imports != nil:
 		c.receive(a, w, r)
 	case r.URL.Path == "/api/v1" && a.project.Records != nil:
 		c.ownerRecords(a, w, r)
+	default:
+		return c.ownerLibrary(a, w, r)
+	}
+
+	return true
+}
+
+func (c *control) ownerLibrary(a *access, w http.ResponseWriter, r *http.Request) bool {
+	allowed := func() bool { return c.granted(a, r) }
+
+	switch {
+	case r.URL.Path == imagePath && a.project.Images != nil:
+		a.image(w, r, allowed)
+	case r.URL.Path == passagePath && a.project.Search != nil:
+		a.passage(w, r, allowed)
+	case r.URL.Path == sourcesPath && a.project.Search != nil:
+		a.sources(w, r, allowed)
+	case r.URL.Path == searchPath && a.project.Search != nil:
+		a.search(w, r, allowed, true)
 	default:
 		return false
 	}

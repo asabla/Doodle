@@ -19,6 +19,8 @@ func (a *access) browserLibrary(w http.ResponseWriter, r *http.Request) {
 	allowed := func() bool { return a.allows(r, readLibrary) }
 
 	switch r.URL.Path {
+	case imagePath:
+		a.image(w, r, allowed)
 	case passagePath:
 		a.passage(w, r, allowed)
 	case sourcesPath:

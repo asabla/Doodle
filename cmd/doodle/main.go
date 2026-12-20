@@ -14,7 +14,7 @@ import (
 	"github.com/asabla/Doodle/internal/server"
 )
 
-const usage = "usage: doodle version | licenses | serve [--port 0] [--project DIR [--create TITLE] [--restricted] [--headless] [--records] [--imports] [--search] [--canvases]] | status OWNER_FILE | approve OWNER_FILE CODE | approve-records OWNER_FILE CODE | approve-questions OWNER_FILE CODE | approve-library OWNER_FILE CODE | approve-canvas OWNER_FILE CODE | approve-links OWNER_FILE CODE | approve-manage-links OWNER_FILE CODE | revoke OWNER_FILE | config show|reset|revoke\n" + recordUsage + "\n" + importUsage + "\n" + sourcesUsage + "\n" + searchUsage + "\n" + passageUsage + "\n" + canvasUsage + "\ndoodle questions OWNER_FILE < request.json"
+const usage = "usage: doodle version | licenses | serve [--port 0] [--project DIR [--create TITLE] [--restricted] [--headless] [--records] [--imports] [--search [--images]] [--canvases]] | status OWNER_FILE | approve OWNER_FILE CODE | approve-records OWNER_FILE CODE | approve-questions OWNER_FILE CODE | approve-library OWNER_FILE CODE | approve-canvas OWNER_FILE CODE | approve-links OWNER_FILE CODE | approve-manage-links OWNER_FILE CODE | revoke OWNER_FILE | config show|reset|revoke\n" + recordUsage + "\n" + importUsage + "\n" + sourcesUsage + "\n" + searchUsage + "\n" + passageUsage + "\n" + canvasUsage + "\ndoodle questions OWNER_FILE < request.json"
 
 //go:embed NOTICES.txt
 var notices string
@@ -81,6 +81,7 @@ func serve(args []string, out io.Writer) error {
 	flags.BoolVar(&project.records, "records", false, "Enable owner note mutations and project change reads")
 	flags.BoolVar(&project.imports, "imports", false, "Accept file uploads from the owner CLI")
 	flags.BoolVar(&project.search, "search", false, "Enable the source list, search and passage reads. Browser library access also requires --records and approve-library")
+	flags.BoolVar(&project.images, "images", false, "Allow the owner and library or canvas tabs to read PNG and JPEG pixels. Requires --search")
 	flags.BoolVar(&project.canvases, "canvases", false, "Enable canvas operations. Browser editing requires --search --records and approve-canvas")
 	port := flags.Int("port", 0, "Loopback port. Zero selects an available port.")
 
@@ -95,7 +96,7 @@ func serve(args []string, out io.Writer) error {
 		return err
 	}
 
-	if flags.NArg() != 0 || *port < 0 || *port > 65535 {
+	if project.images && !project.search || flags.NArg() != 0 || *port < 0 || *port > 65535 {
 		return errors.New(usage)
 	}
 

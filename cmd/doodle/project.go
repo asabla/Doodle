@@ -16,8 +16,8 @@ import (
 )
 
 type launch struct {
-	path, title                                              string
-	restricted, headless, records, imports, search, canvases bool
+	path, title                                                      string
+	restricted, headless, records, imports, search, images, canvases bool
 }
 
 func (l launch) open(ctx context.Context) (server.Project, io.Closer, error) {
@@ -68,6 +68,11 @@ func (l launch) open(ctx context.Context) (server.Project, io.Closer, error) {
 		index = p.Index()
 	}
 
+	var images server.ImageReader
+	if l.images {
+		images = p
+	}
+
 	var boards server.Canvases
 	if l.canvases {
 		boards = p
@@ -76,6 +81,7 @@ func (l launch) open(ctx context.Context) (server.Project, io.Closer, error) {
 	return server.Project{
 		Canvases: boards,
 		Search:   index,
+		Images:   images,
 		Imports:  imports, InputLimit: int64(cfg.InputMiB) << 20,
 		Records: records,
 		ID:      info.ID, Title: info.Title, Revision: info.Revision, Format: info.Format,
